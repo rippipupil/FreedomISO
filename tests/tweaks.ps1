@@ -25,8 +25,8 @@ function Get-MMAgent { [CmdletBinding()] param() [pscustomobject]@{ ApplicationP
 function Disable-MMAgent { [CmdletBinding()] param([switch]$ApplicationPreLaunch) $w.Prelaunch = $false }
 function Enable-MMAgent { [CmdletBinding()] param([switch]$ApplicationPreLaunch) $w.Prelaunch = $true }
 function Get-MpComputerStatus { [CmdletBinding()] param() [pscustomobject]@{ AntivirusEnabled = !$w.OtherAv } }
-function Get-MpPreference { [CmdletBinding()] param() [pscustomobject]@{ ScanAvgCPULoadFactor = [byte]$w.Scan } }
-function Set-MpPreference { [CmdletBinding()] param($ScanAvgCPULoadFactor) $w.Scan = $ScanAvgCPULoadFactor }
+function Get-MpPreference { [CmdletBinding()] param() [pscustomobject]@{ ScanAvgCPULoadFactor = [byte]$w.Scan; EnableLowCpuPriority = $w.Low } }
+function Set-MpPreference { [CmdletBinding()] param($ScanAvgCPULoadFactor, $EnableLowCpuPriority) if ($null -ne $ScanAvgCPULoadFactor) { $w.Scan = $ScanAvgCPULoadFactor }; if ($null -ne $EnableLowCpuPriority) { $w.Low = $EnableLowCpuPriority } }
 function Start-Process { [CmdletBinding()] param([Parameter(Position = 0)]$File, $ArgumentList, [switch]$Wait) $w.Started = "$File $ArgumentList " + (@($w.Reg.Keys | Where-Object { $w.Reg[$_].StateFlags0077 -eq 2 } | ForEach-Object { $_.Split('\')[-1] } | Sort-Object) -join ',') }
 function defrag.exe { $global:LASTEXITCODE = $w.Defrag }
 function Disable-ScheduledTask { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$T) process { $T.State = 'Disabled'; $T } }
@@ -61,6 +61,7 @@ function Disable-WindowsOptionalFeature { [CmdletBinding()] param([switch]$Onlin
 function Enable-WindowsOptionalFeature { [CmdletBinding()] param([switch]$Online, $FeatureName, [switch]$All, [switch]$NoRestart) $w.Vmp = 'Enabled' }
 function Get-Partition { [CmdletBinding()] param($DriveLetter) if ($DriveLetter -ne 'C') { throw $DriveLetter }; 1 }
 function Get-Disk { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$P) process { 1 } }
+function Get-BitLockerVolume { [CmdletBinding()] param($MountPoint) [pscustomobject]@{ VolumeStatus = 'FullyEncrypted'; EncryptionMethod = 'XtsAes128' } }
 function Get-PhysicalDisk { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$P) process { if ($w.Raid) { throw 'raro' }; [pscustomobject]@{ MediaType = 'HDD' } } }
 function Dism.exe { $global:LASTEXITCODE = $w.Dism }
 # --- red ---
@@ -82,7 +83,7 @@ function Resolve-DnsName { [CmdletBinding()] param([Parameter(Position = 0)]$Nam
 function Checkpoint-Computer { [CmdletBinding()] param($Description, $RestorePointType) if ($w.NoRestore) { throw "apagado`r`nen este PC" } }
 function Delete-DeliveryOptimizationCache { [CmdletBinding()] param([switch]$Force) }
 
-$extra = @{ WSAIFabricSvc = 2; InventorySvc = 3; MapsBroker = 2; TrkWks = 2; WMPNetworkSvc = 3; RetailDemo = 3; WalletService = 3; XblAuthManager = 3; XblGameSave = 3; XboxNetApiSvc = 3 }
+$extra = @{ WSAIFabricSvc = 2; InventorySvc = 3; MapsBroker = 2; TrkWks = 2; WMPNetworkSvc = 3; RetailDemo = 3; WalletService = 3; XblAuthManager = 3; XblGameSave = 3; XboxNetApiSvc = 3; whesvc = 2; Ndu = 2; LanmanServer = 2; SSDPSRV = 3; upnphost = 3; fdPHost = 3; FDResPub = 3 }
 $scripts = @(Get-ChildItem $Folder -Filter '*.?.si.ps1' | ForEach-Object { $_.Name -replace '\.si\.ps1$' })
 function New-World {
     $script:w = @{
@@ -94,7 +95,7 @@ function New-World {
         Running = @{ AppXSVC = 1; DiagTrack = 1; WSearch = 1; Spooler = 1 }; Tasks = @(('Windows\Application Experience', 'Microsoft Compatibility Appraiser', 'Ready'), ('Windows\Application Experience', 'Microsoft Compatibility Appraiser Exp', 'Disabled'), ('Windows\Application Experience', 'Otra', 'Ready'),
             ('Windows\Customer Experience Improvement Program', 'Consolidator', 'Ready'), ('Windows\Customer Experience Improvement Program', 'UsbCeip', 'Disabled'), ('Windows\DiskDiagnostic', 'Microsoft-Windows-DiskDiagnosticResolver', 'Ready'),
             ('Windows\Autochk', 'Proxy', 'Ready'), ('Office', 'Office Startup Boost', 'Ready'), ('Office', 'Office Automatic Updates 2.0', 'Ready') | ForEach-Object { [pscustomobject]@{ TaskPath = '\Microsoft\' + $_[0] + '\'; TaskName = $_[1]; State = $_[2] } })
-        Prelaunch = $true; Scan = 50; OtherAv = $false; Defrag = 0; Battery = @(1); PowerDown = @('PCI\VEN_8086&DEV_1\3&1_0', 'USB\VID_1\5_0' | ForEach-Object { [pscustomobject]@{ InstanceName = $_; Enable = $true } })
+        Prelaunch = $true; Scan = 50; Low = $false; OtherAv = $false; Defrag = 0; Battery = @(1); PowerDown = @('PCI\VEN_8086&DEV_1\3&1_0', 'USB\VID_1\5_0' | ForEach-Object { [pscustomobject]@{ InstanceName = $_; Enable = $true } })
         Plan = $balanced; Plans = @($balanced); Vbs = @(2); Reserve = 'Enabled'; Dism = 0; Vmp = 'Enabled'; Power = @{ ($balanced + $wifi) = @(0, 2); ($balanced + $usb) = @(1, 1); ($balanced + $saving[2]) = @(1, 2); ($balanced + $saving[3]) = @(1200, 600); ($balanced + $saving[4]) = @(1, 0); ($balanced + $saving[5]) = @(1, 2) }
         Eee = @([pscustomobject]@{ Name = "Ethernet d'Ana"; RegistryKeyword = '*EEE'; RegistryValue = @('1') }, [pscustomobject]@{ Name = 'Raro'; RegistryKeyword = 'AdvancedEEE'; RegistryValue = @('1') })
         Nets = @([pscustomobject]@{ InterfaceGuid = '{N1}'; PnPDeviceID = 'pci\ven_8086&dev_1\3&1'; ifIndex = 7; Status = 'Up'; NdisPhysicalMedium = 14; ReceiveLinkSpeed = [uint64]100000000 }, [pscustomobject]@{ InterfaceGuid = '{N2}'; ifIndex = 8; Status = 'Disconnected'; NdisPhysicalMedium = 9 })
@@ -145,7 +146,7 @@ New-World; $w.NoVmp = $true; $w.Nets = @(); Run 'read'; Check 'PC sin máquinas 
 New-World; Run 'read'; $null = State 'wifi.0'; $b = $raw; Run 'energia.0.si' ''; $w.Power[$w.Plan + $wifi] = @(1, 3); Run 'wifi.0.si' ''; Run 'energia.0.no' $balanced; Run 'wifi.0.no' $b
 Check 'Wi-Fi: si cambias de plan de energía, también se deshace' ($w.Plan -eq $balanced -and "$($w.Power[$balanced + $wifi])" -eq '0 2')
 New-World; $env:SystemDrive = 'C:'; $w.Reg['HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'] = @{ DisplayName = 'NVIDIA App 11.0' }; Run 'datos'; $d = $out -join ';'
-Check 'datos del PC para los consejos' ($d -match "DATO`tversion`t\d+" -and $d -match "DATO`tram`t17179869184~6000~4800~8" -and $d -match "DATO`tdisco`tHDD" -and $d -match "DATO`tcable`t100000000" -and $d -match "DATO`tnvidia`t1")
+Check 'datos del PC para los consejos' ($d -match "DATO`tversion`t\d+" -and $d -match "DATO`tram`t17179869184~6000~4800~8" -and $d -match "DATO`tdisco`tHDD" -and $d -match "DATO`tcable`t100000000" -and $d -match "DATO`tnvidia`t1" -and $d -match "DATO`tcifrado`tFullyEncrypted~XtsAes128")
 $w.Raid = $true; Run 'datos'; Check 'datos: si uno falla, salen los demás' (($out -match 'ram') -and ($out -match 'cable') -and !($out -match 'disco'))
 New-World; Run 'datos'; $a = $out -match "^DATO`tarranque`t"; $w.NoBoots = $true; Run 'datos'; Check 'arranques apuntados por Windows, y PC sin ninguno' ("$a" -eq "DATO`tarranque`t$(([DateTime]'2026-12-01T08:00:00').ToFileTimeUtc())~41234" -and !($out -match 'arranque') -and ($out -match 'ram'))
 New-World; Run 'recogida.0.si' ''; Check 'tareas que recogen datos: solo esas' ((@($w.Tasks | Where-Object { $_.State -eq 'Ready' } | ForEach-Object { $_.TaskName }) -join ',') -eq 'Microsoft Compatibility Appraiser,Otra,Microsoft-Windows-DiskDiagnosticResolver,Office Startup Boost,Office Automatic Updates 2.0')
@@ -157,6 +158,8 @@ New-World; $w.PowerDown[0].Enable = $false; Run 'read'; $null = State 'red-despi
 New-World; $w.Reg['HKLM:\SYSTEM\CurrentControlSet\Control\Power'].HiberFileSizePercent = 75; Run 'read'; $null = State 'hibernacion-media.0'; $b = $raw; Run 'hibernacion-media.0.si' ''; Run 'hibernacion-media.0.no' $b; Check 'hibernación con un tamaño puesto a mano: vuelve al suyo' ($w.Reg['HKLM:\SYSTEM\CurrentControlSet\Control\Power'].HiberFileSizePercent -eq 75)
 New-World; Run 'hibernacion.0.si' ''; Run 'hibernacion-media.0.si' ''; Check 'las dos opciones de hibernación a la vez: queda quitada' ($w.Reg['HKLM:\SYSTEM\CurrentControlSet\Control\Power'].HibernateEnabled -eq 0 -and ($out -match '^NOTA.*quitada') -and (State 'hibernacion-media.0') -eq 'na')
 New-World; Run 'xbox.0.no' ''; Run 'sobrantes.0.no' ''; Check 'servicios sin copia: cada uno a lo suyo' ($w.Reg["$($services)XblAuthManager"].Start -eq 3 -and $w.Reg["$($services)MapsBroker"].DelayedAutostart -eq 1)
+New-World; Run 'descubrir.0.no' ''; Run 'salud.0.no' ''; Check 'sin copia, los servicios nuevos vuelven como de fábrica' ($w.Reg["$($services)SSDPSRV"].Start -eq 3 -and $w.Reg["$($services)whesvc"].DelayedAutostart -eq 1)
+New-World; $w.Low = $null; Run 'read'; Check 'antivirus antiguo sin baja prioridad' ((State 'antivirus-cede.0') -eq 'na')
 New-World; $w.Reg[$dxKey].DirectXUserGlobalSettings = 'VRROptimizeEnable=0;SwapEffectUpgradeEnable=1;'; Run 'vrr.0.si' ''; Check 'frecuencia variable: respeta lo demás' ($w.Reg[$dxKey].DirectXUserGlobalSettings -eq 'SwapEffectUpgradeEnable=1;VRROptimizeEnable=1;')
 New-World; Run 'optimizar'; $a = $out[0] -eq 'HECHO' -and $out[1] -eq "NOTA`tDisco a punto"; $w.Defrag = 9; Run 'optimizar'; Check 'poner a punto el disco, bien y mal' ($a -and $out[0] -like "FALLO`t*9")
 New-World; 'Previous Installations', 'Windows Error Reporting Files', 'DownloadsFolder', 'Recycle Bin' | ForEach-Object { $w.Reg[$caches + $_] = @{} }; Run 'windows-viejo'

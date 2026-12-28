@@ -1,5 +1,5 @@
-0.8.0
-23a3c4f6153e8c2cfef34d56007259389283c5cb28b0462fe4a5f21ef9c8e9a3
-57 optimizaciones nuevas: ya son 86
-Todo ordenado en sectores: RAM, disco, red, escritorio…
-Limpiezas nuevas: Windows anterior, caché de juegos y papelera
+0.9.0
+d50d464f84a977b41a47f9a408bf34459e71a3413012267f207490ed7a95efe6
+20 ajustes nuevos: ya son 106
+Menos procesos de fondo, IA en los navegadores y paneles
+Te avisa si el cifrado del disco puede frenar tu SSD

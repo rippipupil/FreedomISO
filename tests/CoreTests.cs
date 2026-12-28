@@ -384,7 +384,11 @@ public class AdviceTests
     [InlineData("ram 8589934592~3200~3200~12", "segundo módulo")]
     [InlineData("cable 100000000", "cable")]
     [InlineData("nvidia 1", "NVIDIA")]
+    [InlineData("cifrado FullyEncrypted~XtsAes128", "cifrado")]
     public void Each_problem_gives_one_advice(string fact, string word) => Assert.Contains(word, Assert.Single(Titles(fact)));
+
+    [Fact]
+    public void On_a_hard_disk_encryption_is_not_the_problem() => Assert.Contains("SSD", Assert.Single(Titles("disco HDD", "cifrado FullyEncrypted~XtsAes128")));
 
     [Fact]
     public void Slow_memory_says_both_speeds()
@@ -400,6 +404,9 @@ public class AdviceTests
     [InlineData("ram ~~~")]
     [InlineData("ram 17179869184~0~0~0")]
     [InlineData("disco Unspecified")]
+    [InlineData("cifrado FullyDecrypted~None")]
+    [InlineData("cifrado FullyEncrypted~HardwareXtsAes256")]
+    [InlineData("cifrado ~")]
     [InlineData("version")]
     public void Unknown_or_odd_facts_say_nothing(string fact) => Assert.Empty(Titles(fact));
 }

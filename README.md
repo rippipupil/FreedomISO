@@ -20,7 +20,7 @@ Enciende y apaga lo que se abre con Windows, igual que el Administrador de tarea
 
 ## Optimizar
 
-Son 86 ajustes en 9 sectores: RAM, segundo plano, CPU y juegos, ratón y teclado, escritorio, arranque y apagado, red, disco y privacidad. Están en `src/Core/TweakCatalog.cs`. Cada tarjeta dice cuánto se nota; los que no dan velocidad (casi todos los de privacidad) también lo dicen.
+Son 106 ajustes en 9 sectores: RAM, segundo plano, CPU y juegos, ratón y teclado, escritorio, arranque y apagado, red, disco y privacidad. Están en `src/Core/TweakCatalog.cs`. Cada tarjeta dice cuánto se nota; los que no dan velocidad (casi todos los de privacidad) también lo dicen.
 
 Antes de cambiar algo, el valor anterior se guarda en `HKLM\SOFTWARE\FreedomISO`; al apagar el interruptor se devuelve tal cual. Si un ajuste falla a medias, se deshace solo. Antes del primer cambio se intenta crear un punto de restauración.
 
@@ -32,7 +32,7 @@ No tienen vuelta atrás: los que ponen «Se hace una vez», las capturas que Rec
 
 **Comparar** enseña el antes y el después: el tiempo de arranque que apunta el propio Windows (suceso 100 de Diagnostics-Performance, el valor central de los últimos 5 de cada lado), la RAM y los procesos. «Empezar de cero» guarda un punto de partida nuevo, para probar un ajuste suelto.
 
-**Consejos** (el botón junto a la RAM): lo que la app ve en tu PC pero no puede cambiar, como una versión anterior de Windows, la RAM por debajo de su velocidad o un disco mecánico. Las reglas están en `src/Core/Advice.cs`.
+**Consejos** (el botón junto a la RAM): lo que la app ve en tu PC pero no puede cambiar, como una versión anterior de Windows, la RAM por debajo de su velocidad o un disco mecánico o uno cifrado. Las reglas están en `src/Core/Advice.cs`.
 
 ### Trucos famosos que NO están, y por qué
 
@@ -62,6 +62,11 @@ No tienen vuelta atrás: los que ponen «Se hace una vez», las capturas que Rec
 | Recuperar el 20 % de la red (QoS) | Es un mito: Windows solo lo reserva cuando algo lo pide |
 | Apagar el mantenimiento automático | También apaga el aviso al SSD de lo que está libre (TRIM) |
 | Apagar Windows Defender o el actualizador del navegador | Dejan el PC sin protección a cambio de muy poco |
+| Apagar servicios que ya vienen en «manual» (`PhoneSvc`, `TapiSrv`, `wisvc`, `wuqisvc`, `RasMan`…) | Solo arrancan si algo los pide: no gastan nada, y apagarlos rompe lo que los necesite |
+| Quitar Smart App Control por registro | Puede quedar bloqueado. Hazlo desde Seguridad de Windows > Control de aplicaciones y navegador |
+| Teclado táctil y panel de emojis sin precarga (`IsInputAppPreloadEnabled`) | Sin documentar ni medir, y toca la entrada de texto de Windows |
+| Políticas contra los «agentes» de IA (`DisableAgentWorkspaces`…) | Microsoft solo las da por válidas en Windows Insider y ediciones de empresa ([Microsoft](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-windowsai)) |
+| HDR automático apagado | Solo está encendido si lo activas tú, y no hay mediciones fiables de lo que cuesta |
 | Apagar el servicio de diagnóstico | Rompe los solucionadores de problemas y el botón Comparar |
 
 ## Actualizarse solo

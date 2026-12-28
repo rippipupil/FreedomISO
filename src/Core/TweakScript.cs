@@ -43,6 +43,7 @@ public static class TweakScript
         try { Dato 'version' ([Environment]::OSVersion.Version.Build) } catch { }
         try { Get-CimInstance -ClassName Win32_PhysicalMemory | ForEach-Object { Dato 'ram' ((@($_.Capacity, $_.Speed, $_.ConfiguredClockSpeed, $_.FormFactor) | ForEach-Object { [string]$_ }) -join '~') } } catch { }
         try { Get-Partition -DriveLetter $env:SystemDrive[0] | Get-Disk | Get-PhysicalDisk | ForEach-Object { Dato 'disco' $_.MediaType } } catch { }
+        try { $c = Get-BitLockerVolume -MountPoint $env:SystemDrive; Dato 'cifrado' ([string]$c.VolumeStatus + '~' + [string]$c.EncryptionMethod) } catch { }
         try { Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -eq 14 } | ForEach-Object { Dato 'cable' $_.ReceiveLinkSpeed } } catch { }
         try { if (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.DisplayName -like 'NVIDIA App*' }) { Dato 'nvidia' 1 } } catch { }
         try { Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 100 } -MaxEvents 60 | ForEach-Object {
@@ -102,10 +103,10 @@ public static class TweakScript
             sc.exe config $n start= disabled | Out-Null; Comprueba 'servicio'
             Stop-Service -Name $n -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
         }
-        $manual = 'WMPNetworkSvc', 'RetailDemo', 'WalletService', 'InventorySvc', 'XblAuthManager', 'XblGameSave', 'XboxNetApiSvc'
+        $manual = 'WMPNetworkSvc', 'RetailDemo', 'WalletService', 'InventorySvc', 'XblAuthManager', 'XblGameSave', 'XboxNetApiSvc', 'SSDPSRV', 'upnphost', 'fdPHost', 'FDResPub'
         function Restaura($n, $antes) {
             $tipo = switch ($antes) { '2,1' { 'delayed-auto' } '3,0' { 'demand' } '3,1' { 'demand' } '4,0' { 'disabled' } default { 'auto' } }
-            if (!$antes) { if ($n -in 'WSearch', 'MapsBroker') { $tipo = 'delayed-auto' } elseif ($n -in $manual) { $tipo = 'demand' } } # como vienen de fábrica
+            if (!$antes) { if ($n -in 'WSearch', 'MapsBroker', 'whesvc') { $tipo = 'delayed-auto' } elseif ($n -in $manual) { $tipo = 'demand' } } # como vienen de fábrica
             sc.exe config $n start= $tipo | Out-Null; Comprueba 'servicio'
             if ($tipo -like '*auto') { Start-Service -Name $n -ErrorAction SilentlyContinue -WarningAction SilentlyContinue }
         }
@@ -137,6 +138,14 @@ public static class TweakScript
             [string]$v
         }
         function Antivirus-Vuelve($antes) { if (!$antes) { $antes = 50 }; Set-MpPreference -ScanAvgCPULoadFactor ([int]$antes) -ErrorAction Stop }
+
+        function Antivirus-Cede {
+            if (!(Get-MpComputerStatus -ErrorAction Stop).AntivirusEnabled) { 'na'; 'Usas otro antivirus'; return }
+            $v = (Get-MpPreference -ErrorAction Stop).EnableLowCpuPriority
+            if ($null -eq $v) { 'na'; 'Tu antivirus de Windows no tiene este ajuste'; return }
+            if ($v) { 'si' } else { 'no' }
+            [string]$v
+        }
 
         $dx = 'Registry::HKEY_USERS\' + $user + '\Software\Microsoft\DirectX\UserGpuPreferences'
         function Grafica { [string](Get-ItemProperty $dx -ErrorAction SilentlyContinue).DirectXUserGlobalSettings }

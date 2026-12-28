@@ -16,6 +16,7 @@ public static class TweakCatalog
     const string Current = @"Software\Microsoft\Windows\CurrentVersion\";
     const string Much = "Se nota bastante", Some = "Se nota algo", Little = "Se nota poco", Depends = "Depende del PC", Unseen = "No cambia la velocidad";
     const string Edge = @"SOFTWARE\Policies\Microsoft\Edge", Firefox = @"SOFTWARE\Policies\Mozilla\Firefox", Paint = @"SOFTWARE\Policies\Microsoft\Paint";
+    const string Chrome = @"SOFTWARE\Policies\Google\Chrome", Brave = @"SOFTWARE\Policies\BraveSoftware\Brave";
     const string Storage = Current + @"StorageSense\Parameters\StoragePolicy";
 
     /// <summary>El único ajuste que no es registro ni PowerShell: lo hace <c>Screens</c>.</summary>
@@ -119,10 +120,46 @@ public static class TweakCatalog
         },
         new Tweak
         {
+            Id = "reabrir", Group = Ram, Impact = Depends,
+            Name = "Programas que no se reabren solos", Detail = "Al reiniciar, Windows no vuelve a abrir lo que tenías abierto antes.",
+            Cost = "Tras una actualización tendrás que abrir tú tus programas",
+            Registry = new[] { Me(@"Software\Microsoft\Windows NT\CurrentVersion\Winlogon", "RestartApps", 0), Me(Current + @"Explorer\Advanced", "PersistBrowsers", 0) },
+        },
+        new Tweak
+        {
+            Id = "ia-navegadores", Group = Ram, Impact = Little,
+            Name = "Navegadores sin asistentes de IA", Detail = "Quita Gemini de Chrome, el historial con IA de Edge y los chats y resúmenes con IA de Firefox.",
+            Cost = "Pierdes esas funciones, y los navegadores dirán que los «administra tu organización»",
+            Registry = new[]
+            {
+                Pc(Chrome, "GeminiSettings", 1), Pc(Chrome, "AIModeSettings", 1), Pc(Chrome, "SearchContentSharingSettings", 1), Pc(Chrome, "HelpMeWriteSettings", 2),
+                Pc(Edge, "CopilotPageContext", 0), Pc(Edge, "EdgeHistoryAISearchEnabled", 0), Pc(Edge, "BuiltInAIAPIsEnabled", 0), Pc(Firefox + @"\GenerativeAI", "Enabled", 0),
+            },
+        },
+        new Tweak
+        {
+            Id = "brave", Group = Ram, Impact = Depends, Level = Level.Careful,
+            Name = "Brave ligero", Detail = "Si usas Brave: sin cartera, VPN, noticias, premios ni IA. Se cierra del todo y duerme pestañas.",
+            Cost = "Pierdes esas funciones. Si tienes dinero en la cartera de Brave, sácalo o no lo pongas",
+            Registry = new[]
+            {
+                Pc(Brave, "BraveWalletDisabled", 1), Pc(Brave, "BraveVPNDisabled", 1), Pc(Brave, "BraveNewsDisabled", 1), Pc(Brave, "BraveRewardsDisabled", 1), Pc(Brave, "BraveTalkDisabled", 1),
+                Pc(Brave, "BraveAIChatEnabled", 0), Pc(Brave, "BackgroundModeEnabled", 0), Pc(Brave, "HighEfficiencyModeEnabled", 1),
+            },
+        },
+        new Tweak
+        {
             Id = "ia", Group = Ram, Impact = Depends, Level = Level.Careful, Restart = true,
             Name = "Sin el servicio de IA de Windows", Detail = "Apaga el servicio que prepara la IA. En algunos PC llega a ocupar varios GB de memoria.",
             Cost = "Dejan de funcionar las funciones de IA de Windows, como Recall, y las de algunas apps, como Fotos o Paint",
             Scripts = new[] { ScriptSetting.Service("WSAIFabricSvc") },
+        },
+        new Tweak
+        {
+            Id = "contador-red", Group = Ram, Impact = Depends, Level = Level.Careful, Restart = true,
+            Name = "Sin contador de datos de red", Detail = "Apaga el driver Ndu, que en algunos PC se va quedando con memoria hasta que reinicias.",
+            Cost = "El Administrador de tareas y Configuración dejan de decir cuánta red usa cada programa",
+            Scripts = new[] { ScriptSetting.Service("Ndu") },
         },
         new Tweak
         {
@@ -164,6 +201,13 @@ public static class TweakCatalog
         },
         new Tweak
         {
+            Id = "antivirus-cede", Group = Background, Impact = Little, Recommended = true,
+            Name = "Antivirus que cede el paso", Detail = "Los análisis programados de Windows van en baja prioridad: primero, lo que estés haciendo.",
+            Cost = "El análisis puede tardar más",
+            Scripts = new[] { new ScriptSetting("Antivirus-Cede", "Set-MpPreference -EnableLowCpuPriority $true -ErrorAction Stop", "Set-MpPreference -EnableLowCpuPriority $false -ErrorAction Stop") },
+        },
+        new Tweak
+        {
             Id = "tienda", Group = Background, Impact = Depends,
             Name = "Instalador de la Store, a ratos", Detail = "Desde finales de 2025 arranca siempre con el PC. Así vuelve a abrirse solo cuando hace falta.",
             Cost = "La primera app de la Store que abras o actualices puede tardar un poco más",
@@ -190,6 +234,27 @@ public static class TweakCatalog
             Name = "Antivirus que no acapara el PC", Detail = "El análisis automático de Windows usa de media un 20 % del procesador en vez de un 50 %.",
             Cost = "El análisis tarda más en terminar. Microsoft aconseja dejarlo como viene",
             Scripts = new[] { new ScriptSetting("Antivirus", "Set-MpPreference -ScanAvgCPULoadFactor 20 -ErrorAction Stop", "Antivirus-Vuelve $antes") },
+        },
+        new Tweak
+        {
+            Id = "salud", Group = Background, Impact = Little,
+            Name = "Sin vigilante de rendimiento", Detail = "Apaga un servicio nuevo que mira cada poco la carga, la batería y el brillo del PC.",
+            Cost = "Microsoft tendrá menos datos para explicar por qué un PC va lento",
+            Scripts = new[] { ScriptSetting.Service("whesvc") },
+        },
+        new Tweak
+        {
+            Id = "aparatos-red", Group = Background, Impact = Little,
+            Name = "Que no instale aparatos de la red", Detail = "Windows deja de buscar e instalar por su cuenta teles e impresoras de tu casa.",
+            Cost = "Si compras una impresora de red, tendrás que añadirla tú",
+            Registry = new[] { Pc(@"SOFTWARE\Microsoft\Windows\CurrentVersion\NcdAutoSetup\Private", "AutoSetup", 0) },
+        },
+        new Tweak
+        {
+            Id = "sincronizar", Group = Background, Impact = Little,
+            Name = "Sin copiar ajustes a la nube", Detail = "Windows no sube ni baja tus ajustes entre los PC que usan tu cuenta de Microsoft.",
+            Cost = "Si estrenas PC, tus ajustes, tu lista de apps y tus claves del Wi-Fi no estarán en él",
+            Registry = new[] { Pc(Policies + "SettingSync", "DisableSettingSync", 2), Pc(Policies + "SettingSync", "DisableSettingSyncUserOverride", 1) },
         },
         new Tweak
         {
@@ -225,6 +290,27 @@ public static class TweakCatalog
             Name = "Sin conexión con el móvil", Detail = "Apaga el enlace con tu teléfono y con otros PC, que siempre está escuchando.",
             Cost = "Dejan de funcionar Enlace Móvil, compartir con dispositivos cercanos y seguir en el PC lo que hacías en el móvil",
             Registry = new[] { Pc(Policies + "System", "EnableMmx", 0), Pc(Policies + "System", "EnableCdp", 0), Me(Current + @"CrossDeviceResume\Configuration", "IsResumeAllowed", 0) },
+        },
+        new Tweak
+        {
+            Id = "voz", Group = Background, Impact = Little, Level = Level.Careful,
+            Name = "Sin apps esperando tu voz", Detail = "Ninguna app de la Store se queda escuchando para abrirse cuando la llamas.",
+            Cost = "Los asistentes no se abren al llamarlos. Si manejas el PC con la voz, no lo pongas",
+            Registry = new[] { Pc(Policies + "AppPrivacy", "LetAppsActivateWithVoice", 2), Pc(Policies + "AppPrivacy", "LetAppsActivateWithVoiceAboveLock", 2) },
+        },
+        new Tweak
+        {
+            Id = "compartir", Group = Background, Impact = Little, Level = Level.Careful,
+            Name = "No comparto carpetas", Detail = "Apaga el servicio que ofrece tus carpetas e impresoras a otros PC, siempre en marcha.",
+            Cost = "Ningún otro PC podrá entrar en tus carpetas ni usar tu impresora. Tú sí puedes entrar en las suyas",
+            Scripts = new[] { ScriptSetting.Service("LanmanServer") },
+        },
+        new Tweak
+        {
+            Id = "descubrir", Group = Background, Impact = Little, Level = Level.Careful,
+            Name = "No busco aparatos en mi red", Detail = "Apaga los servicios que anuncian tu PC y buscan teles, consolas y otros PC en casa.",
+            Cost = "Puede fallar enviar vídeo a la tele, ver otros PC en «Red» y que un programa abra puertos en el router",
+            Scripts = new[] { ScriptSetting.Service("SSDPSRV"), ScriptSetting.Service("upnphost"), ScriptSetting.Service("fdPHost"), ScriptSetting.Service("FDResPub") },
         },
         new Tweak
         {
@@ -357,6 +443,13 @@ public static class TweakCatalog
             Cost = "En un portátil gasta algo más de batería",
             Scripts = new[] { Saving("usb", "1 1") },
         },
+        new Tweak
+        {
+            Id = "luces", Group = Input, Impact = Depends,
+            Name = "Luces RGB sin Windows", Detail = "Windows deja de manejar las luces y no se pelea con el programa de la marca.",
+            Cost = "Si las controlabas desde Configuración, necesitarás el programa de la marca",
+            Registry = new[] { Me(@"Software\Microsoft\Lighting", "AmbientLightingEnabled", 0, 1) },
+        },
 
         // ---- Escritorio ----
         new Tweak
@@ -436,6 +529,58 @@ public static class TweakCatalog
             Name = "Explorador directo a tus discos", Detail = "Se abre en «Este equipo» y no espera a los archivos recientes de la nube.",
             Cost = "Ya no se abre en Inicio, con tus archivos recientes",
             Registry = new[] { Me(Current + @"Explorer\Advanced", "LaunchTo", 1), Me(Current + "Explorer", "ShowCloudFilesInQuickAccess", 0), Pc(Policies + "Explorer", "DisableGraphRecentItems", 1) },
+        },
+        new Tweak
+        {
+            Id = "info-carpetas", Group = Desktop, Impact = Little,
+            Name = "Carpetas que no se miden al pasar", Detail = "El Explorador no calcula el tamaño de una carpeta cada vez que pasas el ratón por encima.",
+            Cost = "Para ver cuánto ocupa una carpeta tendrás que abrir sus Propiedades",
+            Registry = new[] { Me(Current + @"Explorer\Advanced", "FolderContentsInfoTip", 0) },
+        },
+        new Tweak
+        {
+            Id = "miniaturas-red", Group = Desktop, Impact = Depends, Restart = true,
+            Name = "Carpetas de red sin miniaturas", Detail = "Al abrir una carpeta de otro PC o de un disco de red, no se lee cada foto y cada vídeo.",
+            Cost = "En esas carpetas verás iconos en vez de miniaturas",
+            Registry = new[] { Me(Current + @"Policies\Explorer", "DisableThumbnailsOnNetworkFolders", 1) },
+        },
+        new Tweak
+        {
+            Id = "inicio-limpio", Group = Desktop, Impact = Little, Restart = true,
+            Name = "Inicio sin recientes ni móvil", Detail = "Inicio no apunta lo que abres para recomendártelo, ni carga el panel de tu teléfono.",
+            Cost = "Desaparecen los archivos recientes de Inicio, del Explorador y de los iconos de la barra",
+            Registry = new[]
+            {
+                Me(Current + @"Explorer\Advanced", "Start_TrackDocs", 0), Me(Current + "Start", "ShowSuggestedFiles", 0),
+                Me(Current + "Start", "ShowRecentList", 0), Me(Current + @"Start\Companions\Microsoft.YourPhone_8wekyb3d8bbwe", "IsEnabled", 0),
+            },
+        },
+        new Tweak
+        {
+            Id = "paneles", Group = Desktop, Impact = Little, Restart = true,
+            Name = "Sin paneles al mover ventanas", Detail = "No sale el menú de diseños al pasar por el botón de maximizar ni al arrastrar arriba.",
+            Cost = "Para colocar ventanas usa Win + flechas, que sigue funcionando",
+            Registry = new[] { Me(Current + @"Explorer\Advanced", "EnableSnapAssistFlyout", 0), Me(Current + @"Explorer\Advanced", "EnableSnapBar", 0) },
+        },
+        new Tweak
+        {
+            Id = "alt-tab", Group = Desktop, Impact = Little,
+            Name = "Alt + Tab solo con ventanas", Detail = "Cambiar de ventana no carga también las últimas pestañas del navegador.",
+            Cost = "Para ir a una pestaña tendrás que abrir antes el navegador",
+            Registry = new[] { Me(Current + @"Explorer\Advanced", "MultiTaskingAltTabFilter", 3) },
+        },
+        new Tweak
+        {
+            Id = "bloqueo-widgets", Group = Desktop, Impact = Little,
+            Name = "Pantalla de bloqueo sin widgets", Detail = "Fuera el tiempo, la bolsa, el tráfico y los deportes, que se actualizan por internet.",
+            Registry = new[] { Me(Current + "Lock Screen", "LockScreenWidgetsEnabled", 0), Pc(@"SOFTWARE\Policies\Microsoft\Dsh", "DisableWidgetsOnLockScreen", 1) },
+        },
+        new Tweak
+        {
+            Id = "foto-escritorio", Group = Desktop, Impact = Little, Restart = true,
+            Name = "Escritorio sin fotos de internet", Detail = "Windows deja de bajar fondos nuevos y de poner su icono de información en el escritorio.",
+            Cost = "Si usas «Contenido destacado» como fondo, tendrás que elegir otro",
+            Registry = new[] { Me(@"Software\Policies\Microsoft\Windows\CloudContent", "DisableSpotlightCollectionOnDesktop", 1) },
         },
         new Tweak
         {
@@ -633,6 +778,13 @@ public static class TweakCatalog
                     "$v = (Get-ItemProperty HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power -ErrorAction Stop).HibernateEnabled; if ($v -eq 0) { 'si' } else { 'no' }; [string]$v",
                     "powercfg.exe /hibernate off; Comprueba 'powercfg'", "powercfg.exe /hibernate on; Comprueba 'powercfg'"),
             },
+        },
+        new Tweak
+        {
+            Id = "cifrado", Group = Disk, Impact = Depends, Level = Level.Careful,
+            Name = "Que no se cifre el disco solo", Detail = "Windows 11 puede cifrarlo sin preguntar, y eso frena algunos SSD. Si ya lo está, no cambia.",
+            Cost = "Si te roban el PC, quien lo tenga podrá leer tus archivos. En un portátil es mejor no ponerlo",
+            Registry = new[] { Pc(@"SYSTEM\CurrentControlSet\Control\BitLocker", "PreventDeviceEncryption", 1) },
         },
         new Tweak
         {

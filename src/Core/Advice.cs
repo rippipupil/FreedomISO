@@ -27,6 +27,9 @@ public sealed class Advice
 
         if (facts["disco"].Contains("HDD"))
             advice.Add(new Advice("Pasa Windows a un SSD", "Lo tienes en un disco duro mecánico. Es el cambio que más se nota en todo el PC, por encima de cualquier ajuste"));
+        // En un disco mecánico el cifrado no se nota, y los procesadores más nuevos lo hacen por hardware.
+        else if (facts["cifrado"].Any(c => c.StartsWith("FullyEncrypted~") && c.IndexOf("Hardware", System.StringComparison.OrdinalIgnoreCase) < 0))
+            advice.Add(new Advice("Tu disco está cifrado", "Protege tus archivos si te roban el PC, pero puede frenar un SSD rápido: en una prueba, hasta un 45 %. Si tu PC no sale de casa, puedes quitarlo en Configuración > Privacidad y seguridad > Cifrado de dispositivo"));
 
         // capacidad ~ velocidad que admite ~ velocidad a la que va ~ formato (8: PC de sobremesa, 12: portátil; el resto va soldada)
         var modules = facts["ram"].Select(r => r.Split('~').Select(n => long.TryParse(n, NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : 0).ToArray()).Where(m => m.Length == 4 && m[0] > 0).ToList();
