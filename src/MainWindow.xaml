@@ -1,0 +1,130 @@
+<Window x:Class="FreedomISO.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:FreedomISO"
+        Title="FreedomISO" Width="1060" Height="760" MinWidth="720" MinHeight="480"
+        WindowStartupLocation="CenterScreen" Icon="Assets/FreedomISO.ico"
+        Background="{StaticResource Ground}" Foreground="{StaticResource Ink}"
+        FontFamily="Segoe UI Variable Text, Segoe UI, Open Sans" FontSize="14"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Show" />
+    </Window.Resources>
+    <Grid>
+        <DockPanel x:Name="Main">
+            <Grid DockPanel.Dock="Top" Margin="28,22,28,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                <TextBlock Text="FreedomISO" FontFamily="Segoe UI Variable Display, Segoe UI, Open Sans" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,18,2" />
+                <StackPanel x:Name="Tabs" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <RadioButton x:Name="ProgramsTab" Style="{StaticResource Section}" Content="Programas" IsChecked="True" Checked="OnSection" />
+                    <RadioButton x:Name="StartupTab" Style="{StaticResource Section}" Content="Arranque" Checked="OnSection" />
+                    <RadioButton x:Name="TweaksTab" Style="{StaticResource Section}" Content="Optimizar" Checked="OnSection" />
+                </StackPanel>
+                <Border x:Name="SearchBox" Grid.Column="2" Width="184" HorizontalAlignment="Right" Height="40" CornerRadius="8" Background="{StaticResource Surface}" BorderBrush="{StaticResource Control}" BorderThickness="1" VerticalAlignment="Center">
+                    <DockPanel>
+                        <Path DockPanel.Dock="Left" Data="M 10.5,10.5 L 15,15 M 12,6.5 A 5.5,5.5 0 1 1 1,6.5 A 5.5,5.5 0 1 1 12,6.5" Stroke="{StaticResource Muted}" StrokeThickness="1.5" VerticalAlignment="Center" Margin="12,0,8,0" />
+                        <Grid>
+                            <TextBox x:Name="Search" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" BorderThickness="0" Background="Transparent" VerticalAlignment="Center" Margin="0,0,10,0" Padding="0" TextChanged="OnFilter" AutomationProperties.Name="Buscar programa">
+                                <TextBox.Template>
+                                    <ControlTemplate TargetType="TextBox"><ScrollViewer x:Name="PART_ContentHost" Focusable="False" /></ControlTemplate>
+                                </TextBox.Template>
+                            </TextBox>
+                            <TextBlock x:Name="SearchHint" Text="Buscar programa" Foreground="{StaticResource Muted}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="3,0,0,0" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <DockPanel DockPanel.Dock="Top" Margin="28,10,28,0">
+                <TextBlock x:Name="VersionLine" DockPanel.Dock="Right" Margin="16,0,0,0" AutomationProperties.LiveSetting="Polite">
+                    <Hyperlink x:Name="VersionLink" Foreground="{StaticResource Muted}" ToolTip="Buscar una versión nueva" Click="OnCheckVersion"><Run x:Name="VersionText" /></Hyperlink>
+                </TextBlock>
+                <TextBlock x:Name="Hint" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Text="Apaga lo que no quieras en tu PC." />
+            </DockPanel>
+
+            <Border x:Name="UpdateBox" DockPanel.Dock="Top" Visibility="Collapsed" Background="{StaticResource Surface}" BorderBrush="{StaticResource On}" BorderThickness="1" CornerRadius="8" Padding="14,9" Margin="28,12,28,0">
+                <DockPanel>
+                    <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource ApplyButton}" Content="Actualizar" Margin="12,0,0,0" Click="OnUpdate" />
+                    <TextBlock x:Name="UpdateText" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
+            </Border>
+
+            <Grid>
+            <local:SwitchView x:Name="Startup" Visibility="Collapsed" />
+            <local:SwitchView x:Name="Tuning" Visibility="Collapsed" />
+            <DockPanel x:Name="Programs">
+            <WrapPanel DockPanel.Dock="Top" Margin="28,14,28,12">
+                <RadioButton x:Name="All" Style="{StaticResource Filter}" Content="Todos" IsChecked="True" Checked="OnFilter" />
+                <RadioButton x:Name="Expendable" Style="{StaticResource Filter}" Content="Prescindibles" Checked="OnFilter" />
+                <RadioButton x:Name="Store" Style="{StaticResource Filter}" Content="Apps de Windows" Checked="OnFilter" />
+                <RadioButton x:Name="Desktop" Style="{StaticResource Filter}" Content="Programas" Checked="OnFilter" />
+            </WrapPanel>
+
+            <Border DockPanel.Dock="Bottom" Background="{StaticResource Ground}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="28,14">
+                <DockPanel>
+                    <Button x:Name="RemoveButton" DockPanel.Dock="Right" Style="{StaticResource RemoveButton}" Content="Quitar" IsEnabled="False" Click="OnAskRemove" />
+                    <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource Button}" Content="Encender todo" Margin="0,0,10,0" Visibility="Collapsed" Click="OnClear" />
+                    <Button x:Name="ReportButton" DockPanel.Dock="Right" Style="{StaticResource Button}" Content="Copiar informe" Margin="0,0,10,0" Visibility="Collapsed" Click="OnCopyReport" />
+                    <Button x:Name="StopButton" DockPanel.Dock="Right" Style="{StaticResource Button}" Content="Parar" Visibility="Collapsed" Click="OnStop" />
+                    <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
+            </Border>
+
+            <Border x:Name="Problem" DockPanel.Dock="Top" Visibility="Collapsed" Background="{StaticResource WarnTint}" CornerRadius="8" Padding="14,10" Margin="28,0,28,12">
+                <TextBlock x:Name="ProblemText" Foreground="{StaticResource Warn}" TextWrapping="Wrap" />
+            </Border>
+
+            <Grid>
+                <ListBox x:Name="List" Style="{StaticResource Cards}" AutomationProperties.Name="Programas instalados">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox Style="{StaticResource Card}" IsChecked="{Binding Kept}" IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding Spoken}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Top" Width="40" Height="40" CornerRadius="9" Background="{Binding Plate}" HorizontalAlignment="Left">
+                                        <Grid>
+                                            <Image Source="{Binding Icon}" Width="{Binding IconSize}" Height="{Binding IconSize}" RenderOptions.BitmapScalingMode="HighQuality" />
+                                            <TextBlock Text="{Binding Initial}" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                    <ProgressBar DockPanel.Dock="Bottom" Style="{StaticResource Progress}" Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding Unknown}" Foreground="{Binding BarInk}"
+                                                 Visibility="{Binding Working, Converter={StaticResource Show}}" AutomationProperties.Name="{Binding App.Name}" />
+                                    <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Visibility="{Binding Resting, Converter={StaticResource Show}}">
+                                        <TextBlock Text="{Binding Size}" Foreground="{StaticResource Muted}" FontSize="12.5" />
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" FontSize="12.5" Foreground="{Binding BadgeInk}" Visibility="{Binding HasBadge, Converter={StaticResource Show}}" />
+                                    </DockPanel>
+                                    <StackPanel Margin="0,12,0,0">
+                                        <TextBlock Text="{Binding App.Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding App.Name}" />
+                                        <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,2,0,0" MaxHeight="36" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}" Visibility="{Binding ShowDetail, Converter={StaticResource Show}}" />
+                                        <TextBlock Text="{Binding Outcome}" Foreground="{Binding OutcomeInk}" FontSize="12.5" Margin="0,2,0,0" MaxHeight="36" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Outcome}" Visibility="{Binding HasOutcome, Converter={StaticResource Show}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </CheckBox>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Muted}" Text="Buscando programas…" />
+            </Grid>
+            </DockPanel>
+            </Grid>
+        </DockPanel>
+
+        <Grid x:Name="Confirm" Visibility="Collapsed" Background="#B3000000" KeyboardNavigation.TabNavigation="Cycle">
+            <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Control}" BorderThickness="1" CornerRadius="12" Padding="26,22" MaxWidth="540" Margin="28" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <DockPanel>
+                    <TextBlock x:Name="ConfirmTitle" DockPanel.Dock="Top" FontSize="20" FontWeight="SemiBold" />
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                        <Button x:Name="CancelButton" Style="{StaticResource Button}" Content="Cancelar" IsCancel="True" Click="OnCancel" />
+                        <Button x:Name="ConfirmButton" Style="{StaticResource RemoveButton}" Margin="10,0,0,0" Click="OnConfirm" />
+                    </StackPanel>
+                    <TextBlock x:Name="ConfirmNote" DockPanel.Dock="Bottom" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,14,0,0" />
+                    <Border x:Name="ConfirmWarning" DockPanel.Dock="Bottom" Background="{StaticResource WarnTint}" CornerRadius="8" Padding="12,9" Margin="0,14,0,0">
+                        <TextBlock x:Name="ConfirmWarningText" Foreground="{StaticResource Warn}" TextWrapping="Wrap" />
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="300" Margin="0,12,0,0" Focusable="False">
+                        <TextBlock x:Name="ConfirmNames" TextWrapping="Wrap" LineHeight="21" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

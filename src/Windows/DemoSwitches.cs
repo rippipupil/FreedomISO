@@ -1,0 +1,33 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using FreedomISO.Core;
+
+namespace FreedomISO.Windows;
+
+/// <summary>Arranque y Optimizar en "--demo": se comportan igual, pero no tocan nada.</summary>
+sealed class DemoSwitches : ISwitchSource
+{
+    readonly List<SwitchItem> _items;
+    string[] _facts = { };
+    DemoSwitches(IEnumerable<SwitchItem> items) => _items = items.ToList();
+
+    public static DemoSwitches Tweaks() => new(TweakCatalog.All.Select(t => Windows.Tweaks.ToItem(t, t.Id == "subir", t.Id == "cable" ? "Tu tarjeta de red no tiene este ajuste" : "")))
+        { _facts = new[] { "DATO\tversion\t26200", "DATO\tram\t17179869184~6000~4800~8", "DATO\tnvidia\t1" } };
+
+    public static DemoSwitches Startup() => new(new[] { "Discord", "Microsoft OneDrive", "Microsoft Teams", "Realtek HD Audio Universal Service", "Spotify", "Steam", "Windows Security notification icon (SecurityHealth)", "Logitech G HUB" }
+        .Select(n => StartupApps.Item(n, n, new AppItem { Name = n }, true, StartupApproval.Judge(n))));
+
+    public Task<List<SwitchItem>> LoadAsync() => Task.FromResult(_items);
+    public string Notice => "";
+    public Task<List<string>> FactsAsync() => Task.FromResult(_facts.ToList());
+    public Task<string> PrepareAsync(IProgress<Step> progress) => Task.FromResult("");
+
+    public async Task<SwitchResult> SetAsync(SwitchItem item, bool on)
+    {
+        await Task.Delay(700).ConfigureAwait(false);
+        return item.Id == "integridad" ? new SwitchResult(Outcome.Failed, "Ejemplo de error: está bloqueada desde la BIOS. Sigue como antes")
+            : new SwitchResult(Outcome.Done, item.Once ? "1,8 GB liberados" : item.MustConfirm ? (on ? "144 Hz" : "60 Hz") : item.Restart ? "Puesto. Falta reiniciar" : on ? "Puesto" : "Como antes");
+    }
+}
