@@ -10,7 +10,7 @@
     <Prefer32Bit>false</Prefer32Bit>
     <RootNamespace>FreedomISO</RootNamespace>
     <AssemblyName>FreedomISO</AssemblyName>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <Product>FreedomISO</Product>
     <NeutralLanguage>es</NeutralLanguage>
     <ApplicationManifest>app.manifest</ApplicationManifest>

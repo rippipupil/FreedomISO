@@ -1,5 +1,5 @@
-0.7.0
-b97d72c49c4b83fa37db749c11bae3118f05f7afa2c58fd512e34e4c3245a117
-La app se actualiza sola, sin descargar más ZIP
-Perfiles: Juegos, Trabajo y Portátil
-Comparar: el arranque y la RAM, antes y ahora
+0.8.0
+23a3c4f6153e8c2cfef34d56007259389283c5cb28b0462fe4a5f21ef9c8e9a3
+57 optimizaciones nuevas: ya son 86
+Todo ordenado en sectores: RAM, disco, red, escritorio…
+Limpiezas nuevas: Windows anterior, caché de juegos y papelera

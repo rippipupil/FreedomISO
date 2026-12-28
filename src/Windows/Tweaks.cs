@@ -190,23 +190,35 @@ sealed class Tweaks : ISwitchSource
         var drive = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory));
         var free = drive.AvailableFreeSpace;
         var problem = "";
-        if (tweak.Id == "temporales")
+        var note = "";
+        if (tweak.Clean.Length > 0)
         {
-            var yesterday = DateTime.Now.AddDays(-1);
-            var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-            var folders = new[] { Values.UserFolder("Local AppData") is { } local ? Path.Combine(local, "Temp") : null, Path.Combine(windows, "Temp") };
-            foreach (var folder in folders)
-                if (folder != null) RunLog.Add($"  {folder}: {Cleaner.Clean(folder, yesterday)} bytes");
-            // Si esto falla no pasa nada: es una caché que Windows acaba vaciando sola.
-            await PowerShell.RunAsync(TweakScript.CleanDownloads).ConfigureAwait(false);
+            var (done, error, said) = TweakScript.ReadChange(await PowerShell.RunAsync(TweakScript.Clean(tweak)).ConfigureAwait(false));
+            if (!done) problem = error.Length > 0 ? error : "PowerShell no terminó el trabajo";
+            note = said;
+        }
+        else if (tweak.Id == TweakCatalog.RecycleBin)
+        {
+            RecycleBin.Empty();
+            note = "Vacía";
+        }
+        else if (Values.UserFolder("Local AppData") is not { } local) problem = "No se encuentran tus carpetas";
+        else if (tweak.Id == TweakCatalog.ShaderCache)
+        {
+            foreach (var folder in Cleaner.ShaderCaches(local)) Clean(folder, DateTime.MaxValue);
         }
         else
         {
-            var (done, error, _) = TweakScript.ReadChange(await PowerShell.RunAsync(TweakScript.CleanComponents).ConfigureAwait(false));
-            if (!done) problem = error.Length > 0 ? error : "PowerShell no terminó el trabajo";
+            var yesterday = DateTime.Now.AddDays(-1);
+            Clean(Path.Combine(local, "Temp"), yesterday);
+            Clean(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp"), yesterday);
+            // Si esto falla no pasa nada: es una caché que Windows acaba vaciando sola.
+            await PowerShell.RunAsync(TweakScript.CleanDownloads).ConfigureAwait(false);
         }
         if (problem.Length > 0) return new SwitchResult(Outcome.Failed, problem);
         var freed = new DriveInfo(drive.Name).AvailableFreeSpace - free;
-        return new SwitchResult(Outcome.Done, freed >= 1048576 ? Format.Size(freed) + " liberados" : "Ya estaba limpio");
+        return new SwitchResult(Outcome.Done, freed >= 1048576 ? Format.Size(freed) + " liberados" : note.Length > 0 ? note : "Ya estaba limpio");
     }
+
+    static void Clean(string folder, DateTime before) => RunLog.Add($"  {folder}: {Cleaner.Clean(folder, before)} bytes");
 }

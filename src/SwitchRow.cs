@@ -25,7 +25,7 @@ public sealed class SwitchRow : INotifyPropertyChanged
     /// <summary>Icono, fondo e inicial, si la tarjeta es de un programa.</summary>
     public AppRow? Look { get; }
     public bool HasLook => Look != null;
-    public bool HasGroup => Look == null;
+    public bool HasNoLook => Look == null;
     public bool HasBadge => Item.Badge.Length > 0;
     public Brush BadgeInk => Theme(Item.Level == Level.Safe ? "Ink" : Item.Level == Level.Extreme ? "OffText" : "Warn");
     public double Opacity => Item.Blocked.Length > 0 ? 0.55 : 1;

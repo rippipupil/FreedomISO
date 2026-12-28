@@ -32,10 +32,9 @@ public static class TweakScript
         catch { 'FALLO' + [char]9 + ($_.Exception.Message -replace '\s+', ' ') }
         """;
 
-    public static string CleanComponents => Start("") + """
-        Dism.exe /Online /Cleanup-Image /StartComponentCleanup | Out-Null
-        if ($LASTEXITCODE -in 0, 3010) { 'HECHO' } else { 'FALLO' + [char]9 + 'Windows no pudo limpiarlos (error ' + $LASTEXITCODE + ')' }
-        """;
+    /// <summary>Una limpieza que hace PowerShell entera.</summary>
+    public static string Clean(Tweak tweak) => Start("") + $"try {{ $null = & {{ {tweak.Clean} }}; 'HECHO' }} catch {{ 'FALLO' + [char]9 + ($_.Exception.Message -replace '\\s+', ' ') }}\n"
+        + "if ($global:nota) { 'NOTA' + [char]9 + $global:nota }";
 
     /// <summary>Datos del PC para <see cref="Advice"/>. Cada uno por su cuenta: si uno falla, los demás salen igual.</summary>
     public static string Facts => """
@@ -103,20 +102,48 @@ public static class TweakScript
             sc.exe config $n start= disabled | Out-Null; Comprueba 'servicio'
             Stop-Service -Name $n -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
         }
+        $manual = 'WMPNetworkSvc', 'RetailDemo', 'WalletService', 'InventorySvc', 'XblAuthManager', 'XblGameSave', 'XboxNetApiSvc'
         function Restaura($n, $antes) {
             $tipo = switch ($antes) { '2,1' { 'delayed-auto' } '3,0' { 'demand' } '3,1' { 'demand' } '4,0' { 'disabled' } default { 'auto' } }
-            if (!$antes -and $n -eq 'WSearch') { $tipo = 'delayed-auto' }
+            if (!$antes) { if ($n -in 'WSearch', 'MapsBroker') { $tipo = 'delayed-auto' } elseif ($n -in $manual) { $tipo = 'demand' } } # como vienen de fábrica
             sc.exe config $n start= $tipo | Out-Null; Comprueba 'servicio'
             if ($tipo -like '*auto') { Start-Service -Name $n -ErrorAction SilentlyContinue -WarningAction SilentlyContinue }
         }
         function A-Ratos($n) { $r = @(Servicio $n); if ($r[0] -eq 'na') { $r } else { if ($r[1] -like '2,*') { 'no' } else { 'si' }; $r[1] } }
-        function Tareas { Get-ScheduledTask -TaskPath '\Microsoft\Windows\Application Experience\' -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'Microsoft Compatibility Appraiser*' } }
+
+        $listas = @{
+            telemetria = @('\Microsoft\Windows\Application Experience\'), 'Microsoft Compatibility Appraiser*'
+            office = @('\Microsoft\Office\'), 'Office Startup Boost*'
+            recogida = @('\Microsoft\Windows\Customer Experience Improvement Program\', '\Microsoft\Windows\Autochk\', '\Microsoft\Windows\DiskDiagnostic\', '\Microsoft\Windows\Feedback\Siuf\', '\Microsoft\Windows\Application Experience\'),
+                'Consolidator', 'UsbCeip', 'Proxy', 'Microsoft-Windows-DiskDiagnosticDataCollector', 'DmClient', 'DmClientOnScenarioDownload', 'StartupAppTask'
+        }
+        function Tareas($lista) {
+            $rutas, $nombres = $listas[$lista]
+            foreach ($ruta in $rutas) { Get-ScheduledTask -TaskPath $ruta -ErrorAction SilentlyContinue | Where-Object { $t = $_.TaskName; @($nombres | Where-Object { $t -like $_ }).Count } }
+        }
+        function Tareas-Lee($lista) {
+            $todas = @(Tareas $lista); $t = @($todas | Where-Object { $_.State -ne 'Disabled' })
+            if (!$todas.Count) { 'na'; 'Este PC no tiene esas tareas'; return }
+            if ($t.Count) { 'no' } else { 'si' }
+            if ($t.Count) { @($t | ForEach-Object { $_.TaskName }) -join '|' } else { '-' } # ya estaban todas apagadas
+        }
+        function Tareas-Quita($lista) { Tareas $lista | Where-Object { $_.State -ne 'Disabled' } | Disable-ScheduledTask -ErrorAction Stop }
+        function Tareas-Vuelve($lista, $antes) { Tareas $lista | Where-Object { !$antes -or $_.TaskName -in $antes.Split('|') } | Enable-ScheduledTask -ErrorAction Stop }
+
+        function Antivirus {
+            if (!(Get-MpComputerStatus -ErrorAction Stop).AntivirusEnabled) { 'na'; 'Usas otro antivirus'; return }
+            $v = (Get-MpPreference -ErrorAction Stop).ScanAvgCPULoadFactor
+            if ($v -gt 0 -and $v -le 20) { 'si' } else { 'no' }
+            [string]$v
+        }
+        function Antivirus-Vuelve($antes) { if (!$antes) { $antes = 50 }; Set-MpPreference -ScanAvgCPULoadFactor ([int]$antes) -ErrorAction Stop }
 
         $dx = 'Registry::HKEY_USERS\' + $user + '\Software\Microsoft\DirectX\UserGpuPreferences'
         function Grafica { [string](Get-ItemProperty $dx -ErrorAction SilentlyContinue).DirectXUserGlobalSettings }
-        function Grafica-Pon($valor) {
-            $texto = (Grafica) -replace 'SwapEffectUpgradeEnable=\d;?', ''
-            if ($valor) { if ($texto -and !$texto.EndsWith(';')) { $texto += ';' }; $texto += 'SwapEffectUpgradeEnable=' + $valor + ';' }
+        function Grafica-Lee($n) { if ((Grafica) -match ($n + '=(\d)')) { $v = $Matches[1] } else { $v = '' }; if ($v -eq '1') { 'si' } else { 'no' }; $v }
+        function Grafica-Pon($n, $valor) {
+            $texto = (Grafica) -replace ($n + '=\d;?'), ''
+            if ($valor) { if ($texto -and !$texto.EndsWith(';')) { $texto += ';' }; $texto += $n + '=' + $valor + ';' }
             if (!(Test-Path $dx)) { $null = New-Item $dx -Force -ErrorAction Stop }
             Set-ItemProperty $dx -Name DirectXUserGlobalSettings -Value $texto -ErrorAction Stop
         }
@@ -135,23 +162,77 @@ public static class TweakScript
             powercfg.exe /delete $maximo | Out-Null
         }
 
-        $wifi = '19cbb8fa-5279-450e-9fac-8a3d5fedd0c1', '12bbebe6-58d6-4636-95bb-3217ef867c1a'
-        function Wifi {
-            if (!@(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.NdisPhysicalMedium -eq 9 }).Count) { 'na'; 'Este PC no tiene Wi-Fi'; return }
-            $v = @([regex]::Matches(((powercfg.exe /qh SCHEME_CURRENT $wifi[0] $wifi[1]) -join ' '), '0x([0-9a-fA-F]{8})') | ForEach-Object { [Convert]::ToInt32($_.Groups[1].Value, 16) })
+        # Ahorros del plan de energía: grupo, ajuste. En todos, 0 es no ahorrar.
+        $ahorros = @{
+            wifi = '19cbb8fa-5279-450e-9fac-8a3d5fedd0c1', '12bbebe6-58d6-4636-95bb-3217ef867c1a'
+            usb = '2a737441-1930-4402-8d77-b2bebba308a3', '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'
+            pcie = '501a4d13-42af-4429-9fd1-a8218c268e20', 'ee12f906-d277-404b-b6da-e5fa1a576df5'
+            discos = '0012ee47-9041-4b5d-9b77-535fba8b1442', '6738e2c4-e8a5-4a42-b16a-e040e769756e'
+            despertar = '238c9fa8-0aad-41ed-83f4-97be242c8f20', 'bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d'
+            dormido = 'fea3413e-7e05-4911-9a71-700331f1c294', 'f15576e8-98b7-4186-b944-eafa664402d9'
+        }
+        function Ahorro($n) {
+            if ($n -eq 'wifi' -and !@(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.NdisPhysicalMedium -eq 9 }).Count) { 'na'; 'Este PC no tiene Wi-Fi'; return }
+            if ($n -eq 'dormido' -and !@(Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue).Count) { 'na'; 'Este PC no tiene batería'; return }
+            $a = $ahorros[$n]
+            $v = @([regex]::Matches(((powercfg.exe /qh SCHEME_CURRENT $a[0] $a[1]) -join ' '), '0x([0-9a-fA-F]{8})') | ForEach-Object { [Convert]::ToInt32($_.Groups[1].Value, 16) })
             if ($v.Count -lt 2) { 'na'; 'Tu plan de energía no tiene este ajuste'; return }
             if ($v[-2] -eq 0 -and $v[-1] -eq 0) { 'si' } else { 'no' }
             (Plan) + ',' + $v[-2] + ',' + $v[-1]
         }
-        function Wifi-Pon($plan, $enchufado, $bateria) {
-            powercfg.exe /setacvalueindex $plan $wifi[0] $wifi[1] $enchufado; Comprueba 'powercfg'
-            powercfg.exe /setdcvalueindex $plan $wifi[0] $wifi[1] $bateria; Comprueba 'powercfg'
+        function Ahorro-Pon($n, $plan, $enchufado, $bateria) {
+            $a = $ahorros[$n]
+            powercfg.exe /setacvalueindex $plan $a[0] $a[1] $enchufado; Comprueba 'powercfg'
+            powercfg.exe /setdcvalueindex $plan $a[0] $a[1] $bateria; Comprueba 'powercfg'
             powercfg.exe /setactive (Plan); Comprueba 'powercfg'
         }
-        function Wifi-Vuelve($antes) {
-            $a = if ($antes) { $antes.Split(',') } else { (Plan), 0, 2 }
-            Wifi-Pon (Plan) $a[1] $a[2]
-            if ($a[0] -ne (Plan) -and ((powercfg.exe /list) -join ' ') -match $a[0]) { Wifi-Pon $a[0] $a[1] $a[2] } # se puso con otro plan de energía
+        function Ahorro-Vuelve($n, $antes, $enchufado, $bateria) {
+            $b = if ($antes) { $antes.Split(',') } else { (Plan), $enchufado, $bateria }
+            Ahorro-Pon $n (Plan) $b[1] $b[2]
+            if ($b[0] -ne (Plan) -and ((powercfg.exe /list) -join ' ') -match $b[0]) { Ahorro-Pon $n $b[0] $b[1] $b[2] } # se puso con otro plan de energía
+        }
+
+        $hiber = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power'
+        function Media {
+            $k = Get-ItemProperty $hiber -ErrorAction Stop
+            if ($k.HibernateEnabled -eq 0) { 'na'; 'La hibernación ya está quitada'; return }
+            if ($k.HiberFileType -eq 1 -and $k.HiberFileSizePercent -lt 40) { 'si' } else { 'no' }
+            [string]$k.HiberFileType + ',' + [int]$k.HiberFileSizePercent
+        }
+        function Media-Pon {
+            if ((Get-ItemProperty $hiber -ErrorAction Stop).HibernateEnabled -eq 0) { $global:nota = 'La hibernación ya está quitada'; return } # si se marcan las dos
+            powercfg.exe /hibernate /size 0; Comprueba 'powercfg' # con un tamaño puesto a mano, el tipo no se admite
+            powercfg.exe /hibernate /type reduced; Comprueba 'powercfg'
+        }
+        function Media-Vuelve($antes) {
+            powercfg.exe /hibernate /type full; Comprueba 'powercfg'
+            $p = [int]($antes + ',0').Split(',')[1]
+            if ($p -ge 40) { powercfg.exe /hibernate /size $p; Comprueba 'powercfg' }
+        }
+
+        function Red-Lista {
+            $ids = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.PnPDeviceID } | Where-Object { $_ })
+            Get-CimInstance -Namespace root\wmi -ClassName MSPower_DeviceEnable -ErrorAction SilentlyContinue | Where-Object { $i = [string]$_.InstanceName; @($ids | Where-Object { $i.StartsWith($_, 'OrdinalIgnoreCase') }).Count }
+        }
+        function Red {
+            $r = @(Red-Lista)
+            if (!$r.Count) { 'na'; 'Tu tarjeta de red no tiene este ajuste'; return }
+            if (@($r | Where-Object { $_.Enable }).Count) { 'no' } else { 'si' }
+            @($r | ForEach-Object { [string]$_.InstanceName + '=' + [string]$_.Enable }) -join '|'
+        }
+        function Red-Vuelve($antes) {
+            foreach ($d in @(Red-Lista)) { if ($antes.Split('|') -notcontains ([string]$d.InstanceName + '=False')) { $d | Set-CimInstance -Property @{ Enable = $true } -ErrorAction Stop } }
+        }
+
+        function Limpia-Windows {
+            $k = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches\'
+            $que = @('Previous Installations', 'Temporary Setup Files', 'Windows Upgrade Log Files', 'Setup Log Files', 'System error memory dump files', 'System error minidump files', 'Windows Error Reporting Files', 'Device Driver Packages' | Where-Object { Test-Path ($k + $_) })
+            if (!$que.Count) { throw 'Tu Windows no trae el Liberador de espacio' }
+            try {
+                foreach ($q in $que) { Set-ItemProperty ($k + $q) -Name StateFlags0077 -Value 2 -Type DWord -ErrorAction Stop }
+                Start-Process cleanmgr.exe -ArgumentList '/sagerun:77' -Wait -ErrorAction Stop
+            }
+            finally { foreach ($q in $que) { Remove-ItemProperty ($k + $q) -Name StateFlags0077 -ErrorAction SilentlyContinue } }
         }
 
         function Maquinas {

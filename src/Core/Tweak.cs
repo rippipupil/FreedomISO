@@ -51,6 +51,8 @@ public sealed class Tweak
     public bool Restart { get; set; }
     /// <summary>Limpieza de una sola vez: no tiene estado que leer ni que deshacer.</summary>
     public bool Once { get; set; }
+    /// <summary>El PowerShell de una limpieza. Vacío si la hace el programa.</summary>
+    public string Clean { get; set; } = "";
     public RegistrySetting[] Registry { get; set; } = { };
     public ScriptSetting[] Scripts { get; set; } = { };
 }

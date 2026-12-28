@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Media;
 using System.Windows.Threading;
 using FreedomISO.Core;
 using FreedomISO.Windows;
@@ -43,19 +44,19 @@ public partial class SwitchView
         {
             var button = new RadioButton { Style = (Style)FindResource("Filter"), GroupName = Name, Content = label, IsChecked = _filters.Count == 0 };
             _filters.Add((button, label, match));
-            button.Checked += (_, _) => { _view.Refresh(); Refresh(); };
+            button.Checked += (_, _) =>
+            {
+                _view.Refresh();
+                Refresh();
+                if (VisualTreeHelper.GetChildrenCount(List) > 0) (VisualTreeHelper.GetChild(List, 0) as ScrollViewer)?.ScrollToTop();
+            };
             Filters.Children.Add(button);
         }
         List.ItemsSource = _view;
         Refresh();
         if (!tuning) return;
+        _view.GroupDescriptions.Add(new PropertyGroupDescription("Item.Group"));
         VitalsBox.Visibility = Profiles.Visibility = Visibility.Visible;
-        SizeChanged += (_, _) => // si no caben al lado de los filtros, debajo
-        {
-            var narrow = ActualWidth < 940;
-            DockPanel.SetDock(Profiles, narrow ? Dock.Bottom : Dock.Right);
-            Profiles.Margin = new Thickness(0, narrow ? 10 : 0, 0, 0);
-        };
         foreach (var profile in Profile.All)
         {
             var button = new Button { Style = (Style)FindResource("Button"), Content = profile.Name, ToolTip = profile.Detail + " No cambia nada hasta que pulses Aplicar.", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 0, 0, 0) };
@@ -117,7 +118,7 @@ public partial class SwitchView
     {
         Empty.Visibility = _view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
         Empty.Text = _loading ? _loadingText : _rows.Count == 0 ? _emptyText : "Aquí no hay nada.";
-        foreach (var (button, label, match) in _filters) button.Content = _loading ? label : $"{label}  {_rows.Count(r => match(r.Item))}";
+        foreach (var (button, label, match) in _filters) button.Content = _loading || _tuning ? label : $"{label}  {_rows.Count(r => match(r.Item))}";
         if (_working) return;
         var count = Pending().Count;
         ApplyButton.IsEnabled = count > 0;
@@ -215,7 +216,7 @@ public partial class SwitchView
         foreach (var row in chosen) row.HideBar();
         StopButton.Visibility = Visibility.Collapsed;
         ApplyButton.Visibility = Visibility.Visible;
-        _view.Refresh();
+        if (!_tuning) _view.Refresh(); // «Encendidos» cambia; los sectores, no
         _summary = (done == 1 ? "1 cambio hecho" : done + " cambios hechos") + (skipped > 0 ? $" · {skipped} sin cambiar (mira su tarjeta)" : "") + (failed > 0 ? $" · {failed} sin hacer (mira su tarjeta)" : "")
             + (restart ? " · Reinicia para notarlo todo" : "") + (warning.Length > 0 ? ". " + warning : "");
         Refresh();

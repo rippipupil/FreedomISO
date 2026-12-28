@@ -5,6 +5,9 @@ $failed = 0; $services = 'HKLM:\SYSTEM\CurrentControlSet\Services\'
 $hvciKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
 $dxKey = 'Registry::HKEY_USERS\S-1-5-21-1\Software\Microsoft\DirectX\UserGpuPreferences'
 $balanced = '381b4222-f694-41f0-9685-ff5bb260df2e'
+$wifi = '12bbebe6-58d6-4636-95bb-3217ef867c1a'; $usb = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'
+$saving = $wifi, $usb, 'ee12f906-d277-404b-b6da-e5fa1a576df5', '6738e2c4-e8a5-4a42-b16a-e040e769756e', 'bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d', 'f15576e8-98b7-4186-b944-eafa664402d9'
+$caches = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches\'
 
 # --- registro ---
 function Get-ItemProperty { [CmdletBinding()] param([Parameter(Position = 0)]$Path) if ($w.Reg.ContainsKey($Path)) { [pscustomobject]$w.Reg[$Path] } else { Write-Error 'no existe' } }
@@ -16,7 +19,16 @@ function sc.exe { $o, $n, $null, $tipo = $args; if ($w.ScBroken) { $global:LASTE
     $w.Reg[$services + $n].Start = @{ 'auto' = 2; 'delayed-auto' = 2; 'demand' = 3; 'disabled' = 4 }[$tipo]; $w.Reg[$services + $n].DelayedAutostart = [int]($tipo -eq 'delayed-auto') }
 function Stop-Service { [CmdletBinding()] param($Name, [switch]$Force) $w.Running.Remove($Name) }
 function Start-Service { [CmdletBinding()] param($Name) $w.Running[$Name] = 1 }
-function Get-ScheduledTask { [CmdletBinding()] param($TaskPath) $w.Tasks }
+function Get-ScheduledTask { [CmdletBinding()] param($TaskPath) $w.Tasks | Where-Object { $_.TaskPath -eq $TaskPath } }
+function Remove-ItemProperty { [CmdletBinding()] param([Parameter(Position = 0)]$Path, $Name) $w.Reg[$Path].Remove($Name) }
+function Get-MMAgent { [CmdletBinding()] param() [pscustomobject]@{ ApplicationPreLaunch = $w.Prelaunch } }
+function Disable-MMAgent { [CmdletBinding()] param([switch]$ApplicationPreLaunch) $w.Prelaunch = $false }
+function Enable-MMAgent { [CmdletBinding()] param([switch]$ApplicationPreLaunch) $w.Prelaunch = $true }
+function Get-MpComputerStatus { [CmdletBinding()] param() [pscustomobject]@{ AntivirusEnabled = !$w.OtherAv } }
+function Get-MpPreference { [CmdletBinding()] param() [pscustomobject]@{ ScanAvgCPULoadFactor = [byte]$w.Scan } }
+function Set-MpPreference { [CmdletBinding()] param($ScanAvgCPULoadFactor) $w.Scan = $ScanAvgCPULoadFactor }
+function Start-Process { [CmdletBinding()] param([Parameter(Position = 0)]$File, $ArgumentList, [switch]$Wait) $w.Started = "$File $ArgumentList " + (@($w.Reg.Keys | Where-Object { $w.Reg[$_].StateFlags0077 -eq 2 } | ForEach-Object { $_.Split('\')[-1] } | Sort-Object) -join ',') }
+function defrag.exe { $global:LASTEXITCODE = $w.Defrag }
 function Disable-ScheduledTask { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$T) process { $T.State = 'Disabled'; $T } }
 function Enable-ScheduledTask { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$T) process { $T.State = 'Ready'; $T } }
 # --- energía ---
@@ -24,16 +36,24 @@ function powercfg.exe { $global:LASTEXITCODE = 0
     switch ($args[0]) {
         '/getactivescheme' { "GUID de plan de energía: $($w.Plan)  (Equilibrado)" }
         '/list' { $w.Plans | ForEach-Object { "GUID de plan: $_  (x)" } }
-        '/duplicatescheme' { $w.Plans += $args[2]; $w.Wifi[$args[2]] = @(0, 0) }
-        '/qh' { 'Índices posibles: 000 001 002 003'; 'Corriente alterna actual: 0x{0:x8}' -f $w.Wifi[$w.Plan][0]; 'Corriente continua actual: 0x{0:x8}' -f $w.Wifi[$w.Plan][1] }
-        '/setacvalueindex' { $w.Wifi[$args[1]][0] = [int]$args[4] }
-        '/setdcvalueindex' { $w.Wifi[$args[1]][1] = [int]$args[4] }
+        '/duplicatescheme' { $w.Plans += $args[2]; foreach ($s in $saving) { $w.Power[$args[2] + $s] = @(0, 0) } }
+        '/qh' { $v = $w.Power[$w.Plan + $args[3]]; if ($v) { 'Índices posibles: 000 001 002 003'; 'Máximo posible: 0xffffffff'; 'Corriente alterna actual: 0x{0:x8}' -f $v[0]; 'Corriente continua actual: 0x{0:x8}' -f $v[1] } }
+        '/setacvalueindex' { $w.Power[$args[1] + $args[3]][0] = [int]$args[4] }
+        '/setdcvalueindex' { $w.Power[$args[1] + $args[3]][1] = [int]$args[4] }
         '/setactive' { if ($args[1] -in $w.Plans) { $w.Plan = $args[1] } else { $global:LASTEXITCODE = 1 } }
-        '/delete' { $gone = $args[1]; $w.Plans = @($w.Plans | Where-Object { $_ -ne $gone }); $w.Wifi.Remove($gone) }
-        '/hibernate' { $w.Reg['HKLM:\SYSTEM\CurrentControlSet\Control\Power'].HibernateEnabled = [int]($args[1] -eq 'on') }
+        '/delete' { $gone = $args[1]; $w.Plans = @($w.Plans | Where-Object { $_ -ne $gone }); foreach ($s in $saving) { $w.Power.Remove($gone + $s) } }
+        '/hibernate' { $k = $w.Reg['HKLM:\SYSTEM\CurrentControlSet\Control\Power']
+            switch ($args[1]) {
+                '/size' { $k.HiberFileSizePercent = [int]$args[2] }
+                '/type' { if ($args[2] -eq 'full') { $k.HiberFileType = 2; $k.HiberFileSizePercent = 40 } elseif ($k.HiberFileSizePercent -eq 0) { $k.HiberFileType = 1; $k.HiberFileSizePercent = 20 } else { $global:LASTEXITCODE = 1 } }
+                default { $k.HibernateEnabled = [int]($args[1] -eq 'on') }
+            } }
     } }
 function Get-CimInstance { [CmdletBinding()] param($Namespace, $ClassName) if ($ClassName -eq 'Win32_PhysicalMemory') { return [pscustomobject]@{ Capacity = [uint64]17179869184; Speed = 6000; ConfiguredClockSpeed = 4800; FormFactor = 8 } }
+    if ($ClassName -eq 'Win32_Battery') { return $w.Battery }
+    if ($ClassName -eq 'MSPower_DeviceEnable') { return $w.PowerDown }
     [pscustomobject]@{ SecurityServicesRunning = $w.Vbs } }
+function Set-CimInstance { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$I, $Property) process { $I.Enable = $Property.Enable } }
 function Get-WindowsReservedStorageState { [CmdletBinding()] param() [pscustomobject]@{ ReservedStorageState = $w.Reserve } }
 function Set-WindowsReservedStorageState { [CmdletBinding()] param($State) $w.Reserve = $State }
 function Get-WindowsOptionalFeature { [CmdletBinding()] param([switch]$Online, $FeatureName) if (!$w.NoVmp) { [pscustomobject]@{ State = $w.Vmp } } }
@@ -62,19 +82,25 @@ function Resolve-DnsName { [CmdletBinding()] param([Parameter(Position = 0)]$Nam
 function Checkpoint-Computer { [CmdletBinding()] param($Description, $RestorePointType) if ($w.NoRestore) { throw "apagado`r`nen este PC" } }
 function Delete-DeliveryOptimizationCache { [CmdletBinding()] param([switch]$Force) }
 
+$extra = @{ WSAIFabricSvc = 2; InventorySvc = 3; MapsBroker = 2; TrkWks = 2; WMPNetworkSvc = 3; RetailDemo = 3; WalletService = 3; XblAuthManager = 3; XblGameSave = 3; XboxNetApiSvc = 3 }
+$scripts = @(Get-ChildItem $Folder -Filter '*.?.si.ps1' | ForEach-Object { $_.Name -replace '\.si\.ps1$' })
 function New-World {
     $script:w = @{
         Reg = @{
             "$($services)DiagTrack" = @{ Start = 2; DelayedAutostart = 0 }; "$($services)WSearch" = @{ Start = 2; DelayedAutostart = 1 }; "$($services)Spooler" = @{ Start = 2 }; "$($services)AppXSVC" = @{ Start = 2; DelayedAutostart = 0 }
-            'HKLM:\SYSTEM\CurrentControlSet\Control\Power' = @{ HibernateEnabled = 1 }; $hvciKey = @{ Enabled = 1 }; $dxKey = @{ DirectXUserGlobalSettings = 'AutoHDREnable=0;' }
+            'HKLM:\SYSTEM\CurrentControlSet\Control\Power' = @{ HibernateEnabled = 1; HiberFileType = 2; HiberFileSizePercent = 40 }; $hvciKey = @{ Enabled = 1 }; $dxKey = @{ DirectXUserGlobalSettings = 'AutoHDREnable=0;' }
             "$($services)Tcpip\Parameters\Interfaces\{N1}" = @{ NameServer = '' }; "$($services)Tcpip6\Parameters\Interfaces\{N1}" = @{ NameServer = '' }
         }
-        Running = @{ AppXSVC = 1; DiagTrack = 1; WSearch = 1; Spooler = 1 }; Tasks = @([pscustomobject]@{ TaskName = 'Microsoft Compatibility Appraiser'; State = 'Ready' }, [pscustomobject]@{ TaskName = 'Microsoft Compatibility Appraiser Exp'; State = 'Disabled' }, [pscustomobject]@{ TaskName = 'Otra'; State = 'Ready' })
-        Plan = $balanced; Plans = @($balanced); Vbs = @(2); Reserve = 'Enabled'; Dism = 0; Vmp = 'Enabled'; Wifi = @{ $balanced = @(0, 2) }
+        Running = @{ AppXSVC = 1; DiagTrack = 1; WSearch = 1; Spooler = 1 }; Tasks = @(('Windows\Application Experience', 'Microsoft Compatibility Appraiser', 'Ready'), ('Windows\Application Experience', 'Microsoft Compatibility Appraiser Exp', 'Disabled'), ('Windows\Application Experience', 'Otra', 'Ready'),
+            ('Windows\Customer Experience Improvement Program', 'Consolidator', 'Ready'), ('Windows\Customer Experience Improvement Program', 'UsbCeip', 'Disabled'), ('Windows\DiskDiagnostic', 'Microsoft-Windows-DiskDiagnosticResolver', 'Ready'),
+            ('Windows\Autochk', 'Proxy', 'Ready'), ('Office', 'Office Startup Boost', 'Ready'), ('Office', 'Office Automatic Updates 2.0', 'Ready') | ForEach-Object { [pscustomobject]@{ TaskPath = '\Microsoft\' + $_[0] + '\'; TaskName = $_[1]; State = $_[2] } })
+        Prelaunch = $true; Scan = 50; OtherAv = $false; Defrag = 0; Battery = @(1); PowerDown = @('PCI\VEN_8086&DEV_1\3&1_0', 'USB\VID_1\5_0' | ForEach-Object { [pscustomobject]@{ InstanceName = $_; Enable = $true } })
+        Plan = $balanced; Plans = @($balanced); Vbs = @(2); Reserve = 'Enabled'; Dism = 0; Vmp = 'Enabled'; Power = @{ ($balanced + $wifi) = @(0, 2); ($balanced + $usb) = @(1, 1); ($balanced + $saving[2]) = @(1, 2); ($balanced + $saving[3]) = @(1200, 600); ($balanced + $saving[4]) = @(1, 0); ($balanced + $saving[5]) = @(1, 2) }
         Eee = @([pscustomobject]@{ Name = "Ethernet d'Ana"; RegistryKeyword = '*EEE'; RegistryValue = @('1') }, [pscustomobject]@{ Name = 'Raro'; RegistryKeyword = 'AdvancedEEE'; RegistryValue = @('1') })
-        Nets = @([pscustomobject]@{ InterfaceGuid = '{N1}'; ifIndex = 7; Status = 'Up'; NdisPhysicalMedium = 14; ReceiveLinkSpeed = [uint64]100000000 }, [pscustomobject]@{ InterfaceGuid = '{N2}'; ifIndex = 8; Status = 'Disconnected'; NdisPhysicalMedium = 9 })
+        Nets = @([pscustomobject]@{ InterfaceGuid = '{N1}'; PnPDeviceID = 'pci\ven_8086&dev_1\3&1'; ifIndex = 7; Status = 'Up'; NdisPhysicalMedium = 14; ReceiveLinkSpeed = [uint64]100000000 }, [pscustomobject]@{ InterfaceGuid = '{N2}'; ifIndex = 8; Status = 'Disconnected'; NdisPhysicalMedium = 9 })
         Speed = @{ '192.168.1.1' = 40; '1.1.1.1' = 5; '8.8.8.8' = 15; '9.9.9.9' = 25 }
-    } }
+    }
+    foreach ($s in $extra.Keys) { $w.Reg[$services + $s] = @{ Start = $extra[$s]; DelayedAutostart = 0 }; if ($extra[$s] -eq 2) { $w.Running[$s] = 1 } } }
 function Run($file, $before) {
     $text = [IO.File]::ReadAllText("$Folder/$file.ps1")
     if ($null -ne $before) { $text = $text.Replace([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('ANTES')), [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($before))) }
@@ -85,10 +111,10 @@ function Sorted($x) { if ($x -is [hashtable]) { $o = [ordered]@{}; foreach ($k i
 function Shot { Sorted $w | ConvertTo-Json -Depth 6 -Compress }
 
 New-World; Run 'read'; $all = @($out | Where-Object { $_ -like "LEE`t*" })
-Check "lee los $($all.Count) ajustes de una vez y ninguno está puesto" ($all.Count -eq 14 -and !($all -notmatch "^LEE`t[a-z.0-9-]+`tno`t"))
+Check "lee los $($all.Count) ajustes de una vez y ninguno está puesto" ($all.Count -eq $scripts.Count -and !($all -notmatch "^LEE`t[a-z.0-9-]+`tno`t"))
 
 # Todos: aplicar deja 'si', deshacer con lo guardado deja el PC exactamente igual.
-foreach ($id in 'telemetria.0', 'telemetria.1', 'indice.0', 'impresora.0', 'ventana.0', 'energia.0', 'integridad.0', 'dns.0', 'cable.0', 'hibernacion.0', 'reserva.0', 'tienda.0', 'maquinas.0', 'wifi.0') {
+foreach ($id in $scripts) {
     New-World; $w.Reg["$($services)Spooler"].DelayedAutostart = 0
     Run 'read'; $null = State $id; $before = $raw; $original = Shot
     Run "$id.si" ''; $on = State $id; $doneOn = 'HECHO' -in $out; $changed = (Shot) -ne $original
@@ -116,10 +142,24 @@ New-World; Run 'descargas'; Check 'limpieza de descargas' ($out[-1] -eq 'HECHO')
 New-World; $w.Reg["$($services)AppXSVC"].Start = 3; Run 'read'; Check 'instalador de la Store que ya iba a ratos' ((State 'tienda.0') -eq 'si')
 New-World; $w.ScBroken = $true; Run 'tienda.0.si' ''; Check 'instalador de la Store protegido: lo dice' (($out -match "^FALLO`tWindows no deja") -and (State 'tienda.0') -eq 'no')
 New-World; $w.NoVmp = $true; $w.Nets = @(); Run 'read'; Check 'PC sin máquinas virtuales ni Wi-Fi' ((State 'maquinas.0') -eq 'na' -and (State 'wifi.0') -eq 'na')
-New-World; Run 'read'; $null = State 'wifi.0'; $b = $raw; Run 'energia.0.si' ''; $w.Wifi[$w.Plan] = @(1, 3); Run 'wifi.0.si' ''; Run 'energia.0.no' $balanced; Run 'wifi.0.no' $b
-Check 'Wi-Fi: si cambias de plan de energía, también se deshace' ($w.Plan -eq $balanced -and "$($w.Wifi[$balanced])" -eq '0 2')
+New-World; Run 'read'; $null = State 'wifi.0'; $b = $raw; Run 'energia.0.si' ''; $w.Power[$w.Plan + $wifi] = @(1, 3); Run 'wifi.0.si' ''; Run 'energia.0.no' $balanced; Run 'wifi.0.no' $b
+Check 'Wi-Fi: si cambias de plan de energía, también se deshace' ($w.Plan -eq $balanced -and "$($w.Power[$balanced + $wifi])" -eq '0 2')
 New-World; $env:SystemDrive = 'C:'; $w.Reg['HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'] = @{ DisplayName = 'NVIDIA App 11.0' }; Run 'datos'; $d = $out -join ';'
 Check 'datos del PC para los consejos' ($d -match "DATO`tversion`t\d+" -and $d -match "DATO`tram`t17179869184~6000~4800~8" -and $d -match "DATO`tdisco`tHDD" -and $d -match "DATO`tcable`t100000000" -and $d -match "DATO`tnvidia`t1")
 $w.Raid = $true; Run 'datos'; Check 'datos: si uno falla, salen los demás' (($out -match 'ram') -and ($out -match 'cable') -and !($out -match 'disco'))
 New-World; Run 'datos'; $a = $out -match "^DATO`tarranque`t"; $w.NoBoots = $true; Run 'datos'; Check 'arranques apuntados por Windows, y PC sin ninguno' ("$a" -eq "DATO`tarranque`t$(([DateTime]'2026-12-01T08:00:00').ToFileTimeUtc())~41234" -and !($out -match 'arranque') -and ($out -match 'ram'))
+New-World; Run 'recogida.0.si' ''; Check 'tareas que recogen datos: solo esas' ((@($w.Tasks | Where-Object { $_.State -eq 'Ready' } | ForEach-Object { $_.TaskName }) -join ',') -eq 'Microsoft Compatibility Appraiser,Otra,Microsoft-Windows-DiskDiagnosticResolver,Office Startup Boost,Office Automatic Updates 2.0')
+New-World; $w.Tasks | Where-Object { $_.TaskName -in 'Consolidator', 'Proxy' } | ForEach-Object { $_.State = 'Disabled' }; Run 'read'; $a = State 'recogida.0'; Run 'recogida.0.no' $raw; Check 'tareas que ya habías apagado tú: siguen apagadas' ($a -eq 'si' -and (State 'recogida.0') -eq 'si')
+New-World; $w.Tasks = @(); $w.OtherAv = $true; $w.Battery = @(); $w.PowerDown = @(); $w.Power.Remove($balanced + $usb); Run 'read'; $a = 'office.0', 'antivirus.0', 'dormido.0', 'red-despierta.0', 'usb.0' | ForEach-Object { State $_ }
+Check 'PC sin Office, con otro antivirus, sin batería: no se ofrecen' (("$a" -eq 'na na na na na') -and (State 'pcie.0') -eq 'no')
+New-World; Run 'red-despierta.0.si' ''; Check 'red despierta: no toca otros aparatos' (!$w.PowerDown[0].Enable -and $w.PowerDown[1].Enable)
+New-World; $w.PowerDown[0].Enable = $false; Run 'read'; $null = State 'red-despierta.0'; Run 'red-despierta.0.no' $raw; Check 'red que ya estaba despierta: sigue igual' (!$w.PowerDown[0].Enable)
+New-World; $w.Reg['HKLM:\SYSTEM\CurrentControlSet\Control\Power'].HiberFileSizePercent = 75; Run 'read'; $null = State 'hibernacion-media.0'; $b = $raw; Run 'hibernacion-media.0.si' ''; Run 'hibernacion-media.0.no' $b; Check 'hibernación con un tamaño puesto a mano: vuelve al suyo' ($w.Reg['HKLM:\SYSTEM\CurrentControlSet\Control\Power'].HiberFileSizePercent -eq 75)
+New-World; Run 'hibernacion.0.si' ''; Run 'hibernacion-media.0.si' ''; Check 'las dos opciones de hibernación a la vez: queda quitada' ($w.Reg['HKLM:\SYSTEM\CurrentControlSet\Control\Power'].HibernateEnabled -eq 0 -and ($out -match '^NOTA.*quitada') -and (State 'hibernacion-media.0') -eq 'na')
+New-World; Run 'xbox.0.no' ''; Run 'sobrantes.0.no' ''; Check 'servicios sin copia: cada uno a lo suyo' ($w.Reg["$($services)XblAuthManager"].Start -eq 3 -and $w.Reg["$($services)MapsBroker"].DelayedAutostart -eq 1)
+New-World; $w.Reg[$dxKey].DirectXUserGlobalSettings = 'VRROptimizeEnable=0;SwapEffectUpgradeEnable=1;'; Run 'vrr.0.si' ''; Check 'frecuencia variable: respeta lo demás' ($w.Reg[$dxKey].DirectXUserGlobalSettings -eq 'SwapEffectUpgradeEnable=1;VRROptimizeEnable=1;')
+New-World; Run 'optimizar'; $a = $out[0] -eq 'HECHO' -and $out[1] -eq "NOTA`tDisco a punto"; $w.Defrag = 9; Run 'optimizar'; Check 'poner a punto el disco, bien y mal' ($a -and $out[0] -like "FALLO`t*9")
+New-World; 'Previous Installations', 'Windows Error Reporting Files', 'DownloadsFolder', 'Recycle Bin' | ForEach-Object { $w.Reg[$caches + $_] = @{} }; Run 'windows-viejo'
+Check 'Windows anterior: ni Descargas ni papelera, y no deja rastro' ($out[-1] -eq 'HECHO' -and $w.Started -eq 'cleanmgr.exe /sagerun:77 Previous Installations,Windows Error Reporting Files' -and !($w.Reg.Values | Where-Object { $_.ContainsKey('StateFlags0077') }))
+New-World; Run 'windows-viejo'; Check 'Windows sin Liberador de espacio: lo dice' ($out[-1] -like "FALLO`t*Liberador*")
 exit $failed

@@ -3,9 +3,21 @@ using System.IO;
 
 namespace FreedomISO.Core;
 
-/// <summary>Borra lo viejo de una carpeta de temporales. Nunca sigue enlaces: podrían llevar a tus documentos.</summary>
+/// <summary>Borra lo viejo de una carpeta. Nunca sigue enlaces: podrían llevar a tus documentos.</summary>
 public static class Cleaner
 {
+    /// <summary>Donde cada marca guarda los sombreadores ya preparados de los juegos.</summary>
+    /// <param name="local">La carpeta AppData\Local de la persona.</param>
+    public static string[] ShaderCaches(string local)
+    {
+        var low = Path.Combine(Path.GetDirectoryName(local.TrimEnd('\\', '/'))!, "LocalLow");
+        return new[]
+        {
+            Path.Combine(local, "D3DSCache"), Path.Combine(local, "NVIDIA", "DXCache"), Path.Combine(local, "NVIDIA", "GLCache"), Path.Combine(low, "NVIDIA", "PerDriverVersion", "DXCache"),
+            Path.Combine(local, "AMD", "DxCache"), Path.Combine(local, "AMD", "DxcCache"), Path.Combine(local, "AMD", "GLCache"), Path.Combine(local, "AMD", "VkCache"), Path.Combine(low, "Intel", "ShaderCache"),
+        };
+    }
+
     /// <returns>Los bytes liberados. Lo que esté en uso se queda.</returns>
     public static long Clean(string folder, DateTime before)
     {

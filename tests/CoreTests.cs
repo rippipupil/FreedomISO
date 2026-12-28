@@ -275,7 +275,7 @@ public class TweakTests
         {
             Assert.Contains(t.Group, TweakCatalog.Groups);
             Assert.True(t.Name.Length is > 0 and <= 40 && t.Detail.Length is > 0 and <= 95 && t.Impact.Length > 0, t.Id);
-            Assert.True(t.Once || t.Id == TweakCatalog.Screen || t.Registry.Length + t.Scripts.Length > 0, t.Id + " no hace nada");
+            Assert.True((t.Once ? t.Clean.Length > 0 || t.Id is TweakCatalog.TempFiles or TweakCatalog.ShaderCache or TweakCatalog.RecycleBin : t.Id == TweakCatalog.Screen || t.Registry.Length + t.Scripts.Length > 0), t.Id + " no hace nada");
             Assert.False(t.Cost.EndsWith("."), t.Id);
             if (t.Level == Level.Safe) continue;
             Assert.False(t.Recommended, t.Id + ": lo arriesgado no se recomienda");
@@ -298,10 +298,24 @@ public class TweakTests
         Assert.All(TweakCatalog.All.SelectMany(t => t.Registry), r => Assert.NotEqual(r.WantedText, r.FactoryText));
 
     [Fact]
+    public void No_two_tweaks_fight_over_the_same_thing()
+    {
+        // Si dos ajustes tocaran lo mismo, deshacer uno rompería el otro.
+        var values = TweakCatalog.All.SelectMany(t => t.Registry).Select(r => $"{r.User}\\{r.Key}\\{r.Name}".ToLowerInvariant()).ToList();
+        Assert.Equal(values.Distinct(), values);
+        var reads = TweakCatalog.All.SelectMany(t => t.Scripts).Select(s => s.Read).ToList();
+        Assert.Equal(reads.Distinct(), reads);
+    }
+
+    [Fact]
+    public void Shows_the_groups_in_order_and_none_is_empty() =>
+        Assert.Equal(TweakCatalog.Groups, TweakCatalog.All.Select(t => t.Group).Distinct());
+
+    [Fact]
     public void Scripts_fit_in_a_command_line_and_survive_being_quoted()
     {
         var scripts = TweakCatalog.All.SelectMany(t => t.Scripts.SelectMany((_, i) => new[] { true, false }.Select(on => TweakScript.Change(t, i, on, "\"raro' $x\"", Sid))))
-            .Concat(new[] { TweakScript.ReadAll(TweakCatalog.All, Sid), TweakScript.RestorePoint, TweakScript.Facts, TweakScript.CleanDownloads, TweakScript.CleanComponents });
+            .Concat(new[] { TweakScript.ReadAll(TweakCatalog.All, Sid), TweakScript.RestorePoint, TweakScript.Facts, TweakScript.CleanDownloads }).Concat(TweakCatalog.All.Where(t => t.Clean.Length > 0).Select(TweakScript.Clean));
         foreach (var script in scripts)
         {
             Assert.DoesNotContain("\"", script);
@@ -349,7 +363,7 @@ public class TweakTests
             for (var i = 0; i < t.Scripts.Length; i++)
                 foreach (var on in new[] { true, false })
                     File.WriteAllText(Path.Combine(folder, $"{t.Id}.{i}.{(on ? "si" : "no")}.ps1"), TweakScript.Change(t, i, on, "ANTES", Sid));
-        File.WriteAllText(Path.Combine(folder, "componentes.ps1"), TweakScript.CleanComponents);
+        foreach (var t in TweakCatalog.All.Where(t => t.Clean.Length > 0)) File.WriteAllText(Path.Combine(folder, t.Id + ".ps1"), TweakScript.Clean(t));
         File.WriteAllText(Path.Combine(folder, "datos.ps1"), TweakScript.Facts);
         File.WriteAllText(Path.Combine(folder, "punto.ps1"), TweakScript.RestorePoint);
         File.WriteAllText(Path.Combine(folder, "descargas.ps1"), TweakScript.CleanDownloads);
@@ -464,6 +478,11 @@ public class CleanerTests
             Assert.Equal(0, Cleaner.Clean(Path.Combine(root, "temp", "enlace"), DateTime.Now.AddDays(-1)));
             Assert.True(File.Exists(mine));
             Assert.Equal(0, Cleaner.Clean(Path.Combine(root, "no-existe"), DateTime.Now));
+
+            var local = Path.Combine(root, "AppData", "Local");
+            var shader = Make("AppData/Local/NVIDIA/DXCache/a.nvph", false); var low = Make("AppData/LocalLow/Intel/ShaderCache/b", false); var other = Make("AppData/Local/NVIDIA/ajustes", true);
+            Assert.Equal(10, Cleaner.ShaderCaches(local).Sum(f => Cleaner.Clean(f, DateTime.MaxValue)));
+            Assert.True(!File.Exists(shader) && !File.Exists(low) && File.Exists(other));
         }
         finally { Directory.Delete(root, true); }
     }

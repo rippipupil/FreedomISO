@@ -20,9 +20,11 @@ Enciende y apaga lo que se abre con Windows, igual que el Administrador de tarea
 
 ## Optimizar
 
-Los ajustes están en `src/Core/TweakCatalog.cs`. Antes de cambiar algo, el valor anterior se guarda en `HKLM\SOFTWARE\FreedomISO`; al apagar el interruptor se devuelve tal cual. Si un ajuste falla a medias, se deshace solo. Antes del primer cambio se intenta crear un punto de restauración.
+Son 86 ajustes en 9 sectores: RAM, segundo plano, CPU y juegos, ratón y teclado, escritorio, arranque y apagado, red, disco y privacidad. Están en `src/Core/TweakCatalog.cs`. Cada tarjeta dice cuánto se nota; los que no dan velocidad (casi todos los de privacidad) también lo dicen.
 
-No tienen vuelta atrás: las dos limpiezas de disco y las capturas que Recall tuviera guardadas.
+Antes de cambiar algo, el valor anterior se guarda en `HKLM\SOFTWARE\FreedomISO`; al apagar el interruptor se devuelve tal cual. Si un ajuste falla a medias, se deshace solo. Antes del primer cambio se intenta crear un punto de restauración.
+
+No tienen vuelta atrás: los que ponen «Se hace una vez», las capturas que Recall tuviera guardadas y el diccionario personal de «Que no aprenda de lo que escribes».
 
 **Monitor a su máxima velocidad** es el único ajuste que pregunta después: si nadie contesta en 15 segundos, la pantalla vuelve a como estaba.
 
@@ -51,6 +53,16 @@ No tienen vuelta atrás: las dos limpiezas de disco y las capturas que Recall tu
 | Modo Juego apagado | Según el juego, mejora o empeora |
 | BBR2 en la red | Hay casos de conexiones internas del PC que se cuelgan |
 | Quitar las protecciones Spectre y Meltdown | Demasiado riesgo para una ganancia que en procesadores modernos no está clara |
+| Menú clásico del clic derecho | La actualización de noviembre de 2026 rompió la clave del registro que lo activaba ([Pureinfotech](https://pureinfotech.com/windows-11-classic-context-menu-registry-tweak-broken/)) |
+| Quitar WebView2 de la búsqueda | Usa un interruptor interno de Windows, sin soporte, y hay usuarios a los que ya no les funciona |
+| `DisablePagingExecutive`, `LargeSystemCache`, quitar el archivo de paginación | Con RAM de sobra no cambia nada; con poca, los programas se cierran |
+| Quitar IPv6 | Microsoft lo desaconseja, y hay partes de Windows que lo necesitan |
+| Temporizadores con `bcdedit` | Cambian el reloj del PC y pueden dar tirones en vez de quitarlos |
+| Prioridades de `Games` en MMCSS | Solo afectan a los programas que lo piden, y no hay mediciones que demuestren una mejora |
+| Recuperar el 20 % de la red (QoS) | Es un mito: Windows solo lo reserva cuando algo lo pide |
+| Apagar el mantenimiento automático | También apaga el aviso al SSD de lo que está libre (TRIM) |
+| Apagar Windows Defender o el actualizador del navegador | Dejan el PC sin protección a cambio de muy poco |
+| Apagar el servicio de diagnóstico | Rompe los solucionadores de problemas y el botón Comparar |
 
 ## Actualizarse solo
 
