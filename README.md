@@ -1,5 +1,7 @@
 # FreedomISO
 
+**Descargar:** [FreedomISO.zip](https://raw.githubusercontent.com/rippipupil/FreedomISO/main/descargas/FreedomISO.zip). Saca el `.exe` a una carpeta y ábrelo desde ahí.
+
 Para Windows 11 (Home y Pro). Quita programas, decide qué arranca con el PC y pone ajustes de rendimiento, todo con interruptores.
 
 - `FreedomISO.exe` abre la app. No se instala ni necesita nada más. Pide permiso de administrador.
@@ -52,11 +54,11 @@ No tienen vuelta atrás: las dos limpiezas de disco y las capturas que Recall tu
 
 ## Actualizarse solo
 
-Al abrirse, la app lee `ultima.txt` de la última versión publicada en GitHub (`src/Windows/Updater.cs`). Si es más nueva, lo dice arriba; al aceptar descarga el `.exe`, comprueba su SHA-256, ocupa su sitio y se vuelve a abrir. No envía nada del PC, y si algo falla se queda la versión que había. Al pulsar el número de versión se busca a mano.
+Al abrirse, la app lee `descargas/ultima.txt` de este repositorio (`src/Windows/Updater.cs`). Si es más nueva, lo dice arriba; al aceptar descarga el `.exe`, comprueba su SHA-256, ocupa su sitio y se vuelve a abrir. No envía nada del PC, y si algo falla se queda la versión que había. Al pulsar el número de versión se busca a mano.
 
 El SHA-256 detecta descargas dañadas, pero está en el mismo sitio que el `.exe`: quien controle la cuenta de GitHub controla las actualizaciones. Conviene tener activada la verificación en dos pasos.
 
-Para publicar: sube el número en `src/FreedomISO.csproj` y `src/app.manifest`, compila, ejecuta `tools/preparar-version.sh` y sube los tres archivos que deja a una versión nueva de GitHub.
+Para publicar: sube el número en `src/FreedomISO.csproj` y `src/app.manifest`, compila, ejecuta `tools/preparar-version.sh` y sube los cambios de `descargas` a `main`. El `.exe` lleva la versión en el nombre porque GitHub tarda unos minutos en refrescar los archivos: así nadie mezcla el `ultima.txt` de una con el `.exe` de otra. Deja también el de la versión anterior.
 
 ## Compilar y probar
 

@@ -14,8 +14,8 @@ namespace FreedomISO.Windows;
 /// <summary>Mira si hay una versión nueva, la descarga y se cambia por ella.</summary>
 static class Updater
 {
-    /// <summary>GitHub lleva siempre "latest" a la última versión publicada. No se envía nada del PC.</summary>
-    const string Home = "https://github.com/rippipupil/FreedomISO/releases/latest/download/";
+    /// <summary>La carpeta "descargas" del repositorio. No se envía nada del PC.</summary>
+    const string Home = "https://raw.githubusercontent.com/rippipupil/FreedomISO/main/descargas/";
     const int MaxBytes = 60_000_000;
 
     static readonly string Exe = Assembly.GetExecutingAssembly().Location;
@@ -35,7 +35,7 @@ static class Updater
     public static Task InstallAsync(Release release, IProgress<int> progress) => Task.Run(() =>
     {
         if (Release.IsTemporary(Exe)) throw new IOException("FreedomISO está abierto desde dentro del ZIP. Sácalo a una carpeta, ábrelo desde ahí y prueba otra vez");
-        var bytes = Download("FreedomISO.exe", MaxBytes, progress);
+        var bytes = Download($"FreedomISO-{release.Version}.exe", MaxBytes, progress);
         using (var sha = SHA256.Create())
             if (string.Concat(sha.ComputeHash(bytes).Select(b => b.ToString("x2"))) != release.Sha256) throw new IOException("la descarga ha llegado dañada. Prueba otra vez");
         File.WriteAllBytes(New, bytes);

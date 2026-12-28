@@ -1,0 +1,5 @@
+0.7.0
+b97d72c49c4b83fa37db749c11bae3118f05f7afa2c58fd512e34e4c3245a117
+La app se actualiza sola, sin descargar más ZIP
+Perfiles: Juegos, Trabajo y Portátil
+Comparar: el arranque y la RAM, antes y ahora
