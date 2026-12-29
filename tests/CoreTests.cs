@@ -586,6 +586,16 @@ public class BackgroundTests
     }
 
     [Fact]
+    public void Lights_linux_and_xbox_mode()
+    {
+        Assert.True(Says("sin luces", "uso\tsignalrgb~50000000")); Assert.False(Says("sin luces", "uso\tchrome~50000000"));
+        Assert.True(Says("tope a Linux", "uso\tvmmemWSL~3221225472")); Assert.False(Says("tope a Linux", "uso\tvmmemWSL~1073741824"));
+        const string strong = "grafica\tNVIDIA GeForce RTX 4070~2560~oem7.inf";
+        Assert.True(Says("modo Xbox", "version\t26300", "xbox\t1", strong));
+        Assert.False(Says("modo Xbox", "version\t26300", strong)); Assert.False(Says("modo Xbox", "version\t22631", "xbox\t1", strong)); Assert.False(Says("modo Xbox", "version\t26300", "xbox\t1"));
+    }
+
+    [Fact]
     public void Old_graphics_driver()
     {
         const string card = "grafica\tNVIDIA GeForce RTX 4070~2560~oem7.inf", weak = "grafica\tIntel(R) UHD Graphics 770~1920~oem9.inf";

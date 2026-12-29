@@ -26,9 +26,14 @@ public sealed class Machine
     public long RamSpeed { get; private set; }
     public List<string> Graphics { get; } = new();
     public bool StrongGraphics { get; private set; }
+    /// <summary>Una gráfica potente y otra integrada: algún juego puede acabar en la que no es.</summary>
+    public bool TwoGraphics { get; private set; }
     public string Disk { get; private set; } = "";
     public bool HardDisk { get; private set; }
     public bool Nvme { get; private set; }
+    public bool Sata { get; private set; }
+    /// <summary>En cuántos días distintos del último mes se quedó un disco sin contestar.</summary>
+    public int StuckDays { get; private set; }
     public double DiskGb { get; private set; }
     public double FreeGb { get; private set; }
     /// <summary>% de la carga de fábrica que le queda a la batería, o null.</summary>
@@ -38,6 +43,7 @@ public sealed class Machine
     public bool WeakProcessor => Threads is > 0 and <= 4;
     public bool LittleSpace => FreeGb > 0 && (FreeGb < 30 || DiskGb > 0 && FreeGb < DiskGb * 0.12);
 
+    const string Strong = @"NVIDIA|GeForce|Radeon.* RX|Arc.* [AB]\d{3}";
     static double Number(string text) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? n : 0;
     static string Tidy(string text) => Regex.Replace(Regex.Replace(text, @"\((R|TM|C)\)|\bCPU\b|\b\d+-Core Processor\b|\bProcessor\b", " ", RegexOptions.IgnoreCase), @"\s+", " ").Trim();
 
@@ -67,10 +73,13 @@ public sealed class Machine
         foreach (var card in Parts("grafica", 3).Where(c => c[0].Length > 0 && !c[0].StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase)))
         {
             pc.Graphics.Add(Tidy(card[0]));
-            pc.StrongGraphics |= Regex.IsMatch(card[0], @"NVIDIA|GeForce|Radeon.* RX|Arc.* [AB]\d{3}", RegexOptions.IgnoreCase);
+            pc.StrongGraphics |= Regex.IsMatch(card[0], Strong, RegexOptions.IgnoreCase);
         }
 
-        if (Parts("almacen", 4).FirstOrDefault() is { } disk) (pc.Disk, pc.Nvme, pc.HardDisk, pc.DiskGb) = (Tidy(disk[0]), disk[1] == "NVMe", disk[2] == "HDD", Number(disk[3]) / Giga);
+        pc.TwoGraphics = pc.StrongGraphics && Parts("grafica", 3).Any(c => !Regex.IsMatch(c[0], Strong, RegexOptions.IgnoreCase) && Regex.IsMatch(c[0], "Intel|AMD|Radeon", RegexOptions.IgnoreCase));
+
+        if (Parts("almacen", 4).FirstOrDefault() is { } disk) (pc.Disk, pc.Nvme, pc.Sata, pc.HardDisk, pc.DiskGb) = (Tidy(disk[0]), disk[1] == "NVMe", disk[1] == "SATA", disk[2] == "HDD", Number(disk[3]) / Giga);
+        pc.StuckDays = facts["reintento"].Distinct().Count();
         pc.HardDisk |= facts["disco"].Contains("HDD");
         pc.FreeGb = Number(facts["libre"].FirstOrDefault() ?? "") / Giga;
 

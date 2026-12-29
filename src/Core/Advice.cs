@@ -40,6 +40,12 @@ public sealed class Advice
         ["ms-teams"] = "Teams, en General", ["EpicGamesLauncher"] = "Epic Games, en su configuración general", ["Spotify"] = "Spotify, en el comportamiento de la ventana",
     };
 
+    /// <summary>Programas de luces RGB. Solo SignalRGB y Gigabyte tienen tirones medidos por alguien; con los demás se aconseja probar.</summary>
+    static readonly Dictionary<string, string> Lights = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["SignalRgb"] = "SignalRGB", ["GCC"] = "Gigabyte Control Center", ["iCUE"] = "iCUE", ["LightingService"] = "ASUS Aura", ["ArmouryCrate"] = "Armoury Crate", ["ArmouryCrate.Service"] = "Armoury Crate", ["OpenRGB"] = "OpenRGB",
+    };
+
     static long Number(string text) => long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
     static List<string[]> Parts(IEnumerable<string> facts, int count) => facts.Select(f => f.Split('~')).Where(p => p.Length == count).ToList();
     static string Seconds(double ms) => (ms / 1000).ToString("0.#", CultureInfo.GetCultureInfo("es-ES")) + " s";
@@ -61,7 +67,7 @@ public sealed class Advice
 
         // Un reintento suelto le pasa a cualquiera: cuenta si se repite en días distintos.
         else if (facts["reintento"].Distinct().Count() > 1)
-            advice.Add(new Advice("Un disco se queda sin contestar", $"Windows lo ha apuntado en {facts["reintento"].Distinct().Count()} días distintos del último mes. Mientras pasa, el PC se congela unos segundos. Haz una copia de tus archivos, revisa que el disco esté bien enchufado y actualiza su firmware"));
+            advice.Add(new Advice("Un disco se queda sin contestar", $"Windows lo ha apuntado en {facts["reintento"].Distinct().Count()} días distintos del último mes. Mientras pasa, el PC se congela unos segundos. Haz una copia de tus archivos, revisa que el disco esté bien enchufado y actualiza su firmware. Si es SATA, prueba también «Disco SATA sin adormecerse» en Optimizar"));
 
         var errors = Parts(facts["fallo"], 2);
         if (errors.Any(e => e[1] == "18") || errors.Select(e => e[0]).Distinct().Count() > 1)
@@ -113,6 +119,13 @@ public sealed class Advice
         if (hidden.Count > 0)
             advice.Add(new Advice("Se quedan abiertos al cerrar su ventana", $"Al pulsar la X se esconden junto al reloj y siguen gastando RAM. Se quita en los ajustes de cada uno: {List(hidden.Select(u => ClosesFrom[u[0]]))}"));
 
+        if (Parts(facts["uso"], 2).FirstOrDefault(u => u[0].Equals("vmmemWSL", StringComparison.OrdinalIgnoreCase)) is { } linux && Number(linux[1]) >= 2L << 30)
+            advice.Add(new Advice("Ponle un tope a Linux en Windows", $"Ahora ocupa {Format.Size(Number(linux[1]))}, y si no dices nada puede llegar a la mitad de tu RAM. Abre «WSL Settings» desde Inicio y baja la memoria. Si usas Docker, también cuenta"));
+
+        var lights = Parts(facts["uso"], 2).Where(u => Lights.ContainsKey(u[0])).Select(u => Lights[u[0]]).Distinct().ToList();
+        if (lights.Count > 0)
+            advice.Add(new Advice("Si notas tirones al jugar, prueba sin luces", $"Tienes abierto {List(lights)}. Se han visto microtirones con SignalRGB y con las luces animadas de Gigabyte. Ciérralo o pon un color fijo, juega un rato y compara"));
+
         if (facts["disco"].Contains("HDD"))
             advice.Add(new Advice("Pasa Windows a un SSD", "Lo tienes en un disco duro mecánico. Es el cambio que más se nota en todo el PC, por encima de cualquier ajuste"));
         // En un disco mecánico el cifrado no se nota, y los procesadores más nuevos lo hacen por hardware.
@@ -141,6 +154,10 @@ public sealed class Advice
 
         if (facts["nvidia"].Any())
             advice.Add(new Advice("Apaga los filtros de NVIDIA App", "En algunos juegos han llegado a quitar entre un 10 y un 15 % de fps. Están en Ajustes > Funciones > Superposición > Filtros de juego y modo Foto"));
+
+        // Hace falta la app de Xbox. Con gráfica integrada no se ha probado.
+        if (build >= 26100 && facts["xbox"].Any() && cards.Any(c => c.Strong))
+            advice.Add(new Advice("Si juegas, prueba el modo Xbox", "Windows deja de cargar el escritorio mientras juegas. En una prueba liberó unos 600 MB de RAM; los fps mejoran en unos juegos y en otros no cambian. Está en Configuración > Juegos, si ya ha llegado a tu PC"));
         return advice;
     }
 }

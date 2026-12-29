@@ -1,5 +1,5 @@
-0.13.0
-f80c4e8b11b036ea52ddce1a389d1d316eda378bce103309af04a8ceff6c7b46
-Pestaña Analizar: mira tus piezas y prueba procesador, RAM, disco, Wi-Fi e internet
-Tu plan: los ajustes elegidos para tu PC, con el motivo de cada uno
-Cada cambio dice su riesgo: mínimo, bajo, medio o alto
+0.14.0
+809f2a47bf2cb6b58e6f7d593cba9c5eb5ecf11d2b5bf93b4d7f4e5d9aa975ed
+4 ajustes nuevos: juegos en la gráfica potente, Wi-Fi a 5 GHz, disco SATA que no se duerme y sin turbo con batería
+3 consejos nuevos: programas de luces que dan tirones, tope de memoria a Linux y modo Xbox
+El plan de Analizar ya los elige si tu PC los necesita

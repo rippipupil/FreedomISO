@@ -63,6 +63,7 @@ public sealed class Plan
             plan.Add("Has dicho que juegas: nada que interrumpa la partida.", "gamebar", "teclas", "llamadas", "reabrir");
             plan.Add("Has dicho que juegas: grabar por detrás gasta gráfica aunque no lo uses.", "grabacion");
             if (pc.StrongGraphics) plan.Add("Tienes una gráfica dedicada: si tu monitor es G-Sync o FreeSync, lo aprovechan más juegos.", "vrr");
+            if (pc.TwoGraphics && pc.Laptop) plan.Add("Tienes dos gráficas: así ningún juego acaba en la lenta.", "juegos-grafica");
             if (pc.Laptop) plan.Offer("Mejora la puntería con ratón. Con el panel táctil es incómodo: tú decides.", "raton");
             else plan.Add("Has dicho que juegas: el puntero se mueve siempre igual. Los primeros días se hace raro.", "raton");
         }
@@ -79,6 +80,7 @@ public sealed class Plan
         {
             plan.Add("Es un portátil: el buscador deja de gastar batería.", "indice-bateria");
             plan.Add("Es un portátil: no se calienta ni gasta dentro de la mochila.", "dormido");
+            plan.Offer("Es un portátil: menos calor y ruido sin enchufar, a cambio de ir más lento. Tú decides.", "turbo-bateria");
             if (!games) plan.Skip("En un portátil, más Hz gastan más batería. Si lo usas casi siempre enchufado, ponlo tú.", TweakCatalog.Screen);
             plan.Skipped.Add((Known["energia"].Name, "En un portátil da más calor y menos batería a cambio de muy poco."));
         }
@@ -125,6 +127,7 @@ public sealed class Plan
             if (pc.Threads >= 8 && !pc.LowRam && m[Measure.DiskRead] is { } read && read >= 250) plan.Add($"Tu disco lee a {N(read)} MB/s: puede abrir los programas de inicio sin hacer cola.", "espera");
             if (Diagnosis.SlowDisk(m, pc)) plan.Add($"Tu SSD solo lee a {N(m[Measure.DiskRead]!.Value)} MB/s. Avisarle de lo que está libre puede ayudar.", "optimizar");
         }
+        if (pc.Sata && pc.StuckDays > 1) plan.Add($"Un disco se ha quedado sin contestar {pc.StuckDays} días este mes. Este ahorro es una causa conocida.", "disco-sata");
         if (pc.LittleSpace)
         {
             var why = $"Solo quedan {N(pc.FreeGb)} GB libres en el disco de Windows.";
@@ -141,6 +144,7 @@ public sealed class Plan
         else if (m[Measure.Down] is { } down && down < 50) plan.Add($"Tu internet baja a {N(down)} Mbps: Windows no debe acapararlo.", "limite", "subir");
         if (wireless == true)
         {
+            if (Diagnosis.ShakyHome(m, true)) plan.Add("Tu Wi-Fi no va estable: la red de 5 GHz suele tener menos interferencias.", "banda");
             if (Diagnosis.ShakyHome(m, true)) plan.Offer($"Tu Wi-Fi baila {(m[Measure.RouterJitter] ?? 0).ToString("0.#", Spanish)} ms hasta el router. Puede ayudar si la antena se duerme" + (pc.Laptop ? ", a cambio de batería." : "."), "wifi");
             else if (m[Measure.Router] != null) plan.Skipped.Add((Known["wifi"].Name, "Tu Wi-Fi ya contesta estable: no ganarías nada."));
         }

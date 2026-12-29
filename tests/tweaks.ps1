@@ -6,7 +6,9 @@ $hvciKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\Hypervi
 $dxKey = 'Registry::HKEY_USERS\S-1-5-21-1\Software\Microsoft\DirectX\UserGpuPreferences'
 $balanced = '381b4222-f694-41f0-9685-ff5bb260df2e'
 $wifi = '12bbebe6-58d6-4636-95bb-3217ef867c1a'; $usb = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'
-$saving = $wifi, $usb, 'ee12f906-d277-404b-b6da-e5fa1a576df5', '6738e2c4-e8a5-4a42-b16a-e040e769756e', 'bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d', 'f15576e8-98b7-4186-b944-eafa664402d9'
+$saving = $wifi, $usb, 'ee12f906-d277-404b-b6da-e5fa1a576df5', '6738e2c4-e8a5-4a42-b16a-e040e769756e', 'bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d', 'f15576e8-98b7-4186-b944-eafa664402d9', '0b2d69d7-a2a1-449c-9680-f91c70521c60', 'be337238-0d82-4146-a960-4f3749d470c7'
+$gamesKey = 'Registry::HKEY_USERS\S-1-5-21-1\System\GameConfigStore\Children\*'
+$games = 'a.exe', "b d'Ana.exe", 'nota.txt' | ForEach-Object { $f = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'juego-' + $PID + '-' + $_); [IO.File]::WriteAllText($f, ''); $f }
 $caches = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches\'
 
 # --- registro ---
@@ -58,6 +60,7 @@ function Get-CimInstance { [CmdletBinding()] param($Namespace, $ClassName) if ($
     if ($ClassName -eq 'BatteryFullChargedCapacity') { return [pscustomobject]@{ FullChargedCapacity = [uint32]40000 } }
     if ($ClassName -eq 'Win32_PageFileSetting') { return $w.PageFiles }
     if ($ClassName -eq 'AntiVirusProduct') { return @(('Windows Defender', 0x61100), ('Avast', 0x41000), ('Viejo', 0x40000) | ForEach-Object { [pscustomobject]@{ displayName = $_[0]; productState = [uint32]$_[1] } }) }
+    if ($ClassName -eq 'Win32_VideoController' -and $w.OneCard) { return [pscustomobject]@{ Name = 'NVIDIA GeForce RTX 4070' } }
     if ($ClassName -eq 'Win32_VideoController') { return @(('NVIDIA GeForce RTX 4070', $null, 'oem7.inf'), ('Intel(R) UHD Graphics 770', [uint32]1920, 'oem9.inf') | ForEach-Object { [pscustomobject]@{ Name = $_[0]; CurrentHorizontalResolution = $_[1]; InfFilename = $_[2]; DriverDate = $(if ($_[1]) { $null } else { (Get-Date).AddDays(-400.5) }) } }) }
     if ($ClassName -eq 'Win32_PerfRawData_PerfProc_Process') { return @(('chrome', 600MB), ('chrome#1', 500MB), ('chrome#12', 100MB), ('svchost', 900MB), ('Discord', 1MB) | ForEach-Object { [pscustomobject]@{ Name = $_[0]; WorkingSetPrivate = [uint64]$_[1] } }) }
     if ($ClassName -eq 'Win32_Battery') { return $w.Battery }
@@ -72,7 +75,8 @@ function Enable-WindowsOptionalFeature { [CmdletBinding()] param([switch]$Online
 function Get-Partition { [CmdletBinding()] param($DriveLetter) if ($DriveLetter -ne 'C') { throw $DriveLetter }; 1 }
 function Get-Disk { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$P) process { [pscustomobject]@{ FriendlyName = 'Disco Uno'; BusType = 'SATA'; Size = [uint64]1000204886016 } } }
 function Get-BitLockerVolume { [CmdletBinding()] param($MountPoint) [pscustomobject]@{ VolumeStatus = 'FullyEncrypted'; EncryptionMethod = 'XtsAes128' } }
-function Get-PhysicalDisk { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$P) process { if ($w.Raid) { throw 'raro' }; [pscustomobject]@{ MediaType = 'HDD'; FriendlyName = 'Disco Uno'; HealthStatus = 'Warning' } } }
+function Get-PhysicalDisk { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$P) process { if ($w.Raid) { throw 'raro' }; [pscustomobject]@{ MediaType = 'HDD'; BusType = $w.Bus; FriendlyName = 'Disco Uno'; HealthStatus = 'Warning' } } }
+function Get-AppxPackage { [CmdletBinding()] param([switch]$AllUsers, $Name) if ($w.Xbox) { 1 } }
 function Dism.exe { $global:LASTEXITCODE = $w.Dism }
 # --- red ---
 function Get-NetAdapterAdvancedProperty { [CmdletBinding()] param($Name, $RegistryKeyword) $w.Eee }
@@ -110,15 +114,16 @@ function New-World {
     $script:w = @{
         Reg = @{
             "$($services)DiagTrack" = @{ Start = 2; DelayedAutostart = 0 }; "$($services)WSearch" = @{ Start = 2; DelayedAutostart = 1 }; "$($services)Spooler" = @{ Start = 2 }; "$($services)AppXSVC" = @{ Start = 2; DelayedAutostart = 0 }
-            'HKLM:\SYSTEM\CurrentControlSet\Control\Power' = @{ HibernateEnabled = 1; HiberFileType = 2; HiberFileSizePercent = 40 }; $hvciKey = @{ Enabled = 1 }; $discordKey = @{ AppData = $roaming }; $dxKey = @{ DirectXUserGlobalSettings = 'AutoHDREnable=0;' }
+            'HKLM:\SYSTEM\CurrentControlSet\Control\Power' = @{ HibernateEnabled = 1; HiberFileType = 2; HiberFileSizePercent = 40 }; $hvciKey = @{ Enabled = 1 }; $discordKey = @{ AppData = $roaming }; $dxKey = @{ DirectXUserGlobalSettings = 'AutoHDREnable=0;' }; $gamesKey = @{ MatchedExeFullPath = $games + 'Z:/no/existe.exe' }
             "$($services)Tcpip\Parameters\Interfaces\{N1}" = @{ NameServer = '' }; "$($services)Tcpip6\Parameters\Interfaces\{N1}" = @{ NameServer = '' }
         }
         Running = @{ AppXSVC = 1; DiagTrack = 1; WSearch = 1; Spooler = 1 }; Tasks = @(('Windows\Application Experience', 'Microsoft Compatibility Appraiser', 'Ready'), ('Windows\Application Experience', 'Microsoft Compatibility Appraiser Exp', 'Disabled'), ('Windows\Application Experience', 'Otra', 'Ready'),
             ('Windows\Customer Experience Improvement Program', 'Consolidator', 'Ready'), ('Windows\Customer Experience Improvement Program', 'UsbCeip', 'Disabled'), ('Windows\DiskDiagnostic', 'Microsoft-Windows-DiskDiagnosticResolver', 'Ready'),
             ('Windows\Autochk', 'Proxy', 'Ready'), ('Windows\Application Experience', 'MareBackup', 'Ready'), ('Windows\Power Efficiency Diagnostics', 'AnalyzeSystem', 'Ready'), ('Office', 'Office Startup Boost', 'Ready'), ('Office', 'Office Automatic Updates 2.0', 'Ready') | ForEach-Object { [pscustomobject]@{ TaskPath = '\Microsoft\' + $_[0] + '\'; TaskName = $_[1]; State = $_[2] } })
         AutoPage = $true; PageFiles = @(); Prelaunch = $true; Scan = 50; Low = $false; OtherAv = $false; Defrag = 0; Battery = @(1); PowerDown = @('PCI\VEN_8086&DEV_1\3&1_0', 'USB\VID_1\5_0' | ForEach-Object { [pscustomobject]@{ InstanceName = $_; Enable = $true } })
-        Plan = $balanced; Plans = @($balanced); Vbs = @(2); Reserve = 'Enabled'; Dism = 0; Vmp = 'Enabled'; Power = @{ ($balanced + $wifi) = @(0, 2); ($balanced + $usb) = @(1, 1); ($balanced + $saving[2]) = @(1, 2); ($balanced + $saving[3]) = @(1200, 600); ($balanced + $saving[4]) = @(1, 0); ($balanced + $saving[5]) = @(1, 2) }
-        Eee = @([pscustomobject]@{ Name = "Ethernet d'Ana"; RegistryKeyword = '*EEE'; RegistryValue = @('1') }, [pscustomobject]@{ Name = 'Raro'; RegistryKeyword = 'AdvancedEEE'; RegistryValue = @('1') }, [pscustomobject]@{ Name = 'Raro'; RegistryKeyword = 'GigaLite'; RegistryValue = @('0') }, [pscustomobject]@{ Name = 'Raro'; RegistryKeyword = 'PowerSavingMode'; RegistryValue = @('2') })
+        Bus = 'SATA'; Plan = $balanced; Plans = @($balanced); Vbs = @(2); Reserve = 'Enabled'; Dism = 0; Vmp = 'Enabled'; Power = @{ ($balanced + $wifi) = @(0, 2); ($balanced + $usb) = @(1, 1); ($balanced + $saving[2]) = @(1, 2); ($balanced + $saving[3]) = @(1200, 600); ($balanced + $saving[4]) = @(1, 0); ($balanced + $saving[5]) = @(1, 2); ($balanced + $saving[6]) = @(1, 3); ($balanced + $saving[7]) = @(2, 2) }
+        Eee = @([pscustomobject]@{ Name = "Ethernet d'Ana"; RegistryKeyword = '*EEE'; RegistryValue = @('1') }, [pscustomobject]@{ Name = 'Raro'; RegistryKeyword = 'AdvancedEEE'; RegistryValue = @('1') }, [pscustomobject]@{ Name = 'Raro'; RegistryKeyword = 'GigaLite'; RegistryValue = @('0') }, [pscustomobject]@{ Name = 'Raro'; RegistryKeyword = 'PowerSavingMode'; RegistryValue = @('2') },
+            [pscustomobject]@{ Name = 'Wi-Fi'; DisplayName = 'Preferred Band'; RegistryKeyword = 'RoamingPreferredBandType'; RegistryValue = @('1'); DefaultRegistryValue = '0'; ValidDisplayValues = '1. No Preference', '2. Prefer 2.4GHz band', '3. Prefer 5GHz band', '4. Prefer 6GHz band'; ValidRegistryValues = '0', '1', '2', '3' })
         Nets = @([pscustomobject]@{ InterfaceGuid = '{N1}'; PnPDeviceID = 'pci\ven_8086&dev_1\3&1'; ifIndex = 7; Status = 'Up'; NdisPhysicalMedium = 14; ReceiveLinkSpeed = [uint64]100000000 }, [pscustomobject]@{ InterfaceGuid = '{N2}'; ifIndex = 8; Status = 'Disconnected'; NdisPhysicalMedium = 9 })
         Speed = @{ '192.168.1.1' = 40; '1.1.1.1' = 5; '8.8.8.8' = 15; '9.9.9.9' = 25 }
     }
@@ -208,5 +213,22 @@ New-World; $w.Reg[$dxKey].DirectXUserGlobalSettings = 'VRROptimizeEnable=0;SwapE
 New-World; Run 'optimizar'; $a = $out[0] -eq 'HECHO' -and $out[1] -eq "NOTA`tDisco a punto"; $w.Defrag = 9; Run 'optimizar'; Check 'poner a punto el disco, bien y mal' ($a -and $out[0] -like "FALLO`t*9")
 New-World; 'Previous Installations', 'Windows Error Reporting Files', 'DownloadsFolder', 'Recycle Bin' | ForEach-Object { $w.Reg[$caches + $_] = @{} }; Run 'windows-viejo'
 Check 'Windows anterior: ni Descargas ni papelera, y no deja rastro' ($out[-1] -eq 'HECHO' -and $w.Started -eq 'cleanmgr.exe /sagerun:77 Previous Installations,Windows Error Reporting Files' -and !($w.Reg.Values | Where-Object { $_.ContainsKey('StateFlags0077') }))
+function Band { [string]$w.Eee[-1].RegistryValue }
+New-World; Run 'banda.0.si' ''; $a = Band; Run 'banda.0.no' ''; Check 'banda: elige 5 GHz, y sin copia vuelve a la de fábrica' ($a -eq '2' -and (Band) -eq '0')
+New-World; $w.Eee[-1].RegistryValue = @('3'); Run 'read'; Check 'banda: si ya prefieres 6 GHz, está bien así' ((State 'banda.0') -eq 'si')
+New-World; $w.Eee[-1].DisplayName = 'Banda'; $w.Eee[-1].RegistryKeyword = 'PreferredBand'; $w.Eee[-1].ValidDisplayValues = 'Auto', '2.4G first', '5G first', '5G only'; Run 'banda.0.si' ''; Check 'banda: otra marca, con otros textos' ((Band) -eq '2')
+New-World; $w.Eee[-1].ValidDisplayValues = 'Auto', '2.4GHz', '2.5G', '5GHz only'; Run 'read'; Check 'banda: tarjeta que no tiene esa opción' ((State 'banda.0') -eq 'na')
+New-World; $w.Reg[$dxKey][$games[0]] = 'GpuPreference=1;'; $w.Reg[$dxKey][$games[1]] = 'SwapEffectUpgradeEnable=1;'; Run 'read'; $null = State 'juegos-grafica.0'; $b = $raw; Run 'juegos-grafica.0.si' ''; $a = $w.Reg[$dxKey][$games[0]] + $w.Reg[$dxKey][$games[1]] + $w.Reg[$dxKey].Count; Run 'juegos-grafica.0.no' $b
+Check 'juegos: respeta el que elegiste tú y lo demás' ($a -eq 'GpuPreference=1;SwapEffectUpgradeEnable=1;GpuPreference=2;3' -and $w.Reg[$dxKey][$games[0]] -eq 'GpuPreference=1;' -and $w.Reg[$dxKey][$games[1]] -eq 'SwapEffectUpgradeEnable=1;')
+New-World; $w.Reg.Remove($dxKey); Run 'juegos-grafica.0.si' ''; Check 'juegos: sin ninguna elección previa, y dice cuántos' ($w.Reg[$dxKey].Count -eq 2 -and ($out -match "^NOTA`tJuegos cambiados: 2"))
+New-World; $w.Reg[$gamesKey].MatchedExeFullPath = $games[0]; Run 'read'; $null = State 'juegos-grafica.0'; $b = $raw; Run 'juegos-grafica.0.si' ''; $w.Reg[$gamesKey].MatchedExeFullPath = $games; Run 'read'; $a = State 'juegos-grafica.0'; Run 'juegos-grafica.0.si' ''; Run 'juegos-grafica.0.no' $b
+Check 'juegos: uno nuevo se añade, y se deshacen los dos' ($a -eq 'no' -and $w.Reg[$dxKey].Count -eq 1)
+New-World; $w.Reg.Remove($gamesKey); $w.Bus = 'NVMe'; $w.Battery = @(); Run 'read'; $a = 'juegos-grafica.0', 'disco-sata.0', 'turbo-bateria.0' | ForEach-Object { State $_ }; Check 'PC sin juegos, sin disco SATA y sin batería: no se ofrecen' ("$a" -eq 'na na na')
+New-World; $w.OneCard = $true; Run 'read'; Check 'PC con una sola gráfica: no se ofrece' ((State 'juegos-grafica.0') -eq 'na')
+New-World; $w.Power[$balanced + $saving[7]] = @(4, 2); Run 'turbo-bateria.0.si' ''; Check 'turbo: enchufado sigue como estaba' ("$($w.Power[$balanced + $saving[7]])" -eq '4 0')
+New-World; $k = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\0012ee47-9041-4b5d-9b77-535fba8b1442\' + $saving[6] + '\DefaultPowerSchemeValues\' + $balanced; Run 'disco-sata.0.no' ''; $a = "$($w.Power[$balanced + $saving[6]])"; $w.Reg[$k] = @{ AcSettingIndex = 0; DcSettingIndex = 4 }; Run 'disco-sata.0.no' ''
+Check 'disco SATA sin copia: lo que traiga tu Windows' ($a -eq '1 2' -and "$($w.Power[$balanced + $saving[6]])" -eq '0 4')
+New-World; Run 'datos'; $a = $out -match "`txbox`t"; $w.Xbox = $true; Run 'datos'; Check 'datos: app de Xbox' (!$a -and ($out -contains "DATO`txbox`t1"))
+$games | ForEach-Object { [IO.File]::Delete($_) }
 New-World; Run 'windows-viejo'; Check 'Windows sin Liberador de espacio: lo dice' ($out[-1] -like "FALLO`t*Liberador*")
 exit $failed

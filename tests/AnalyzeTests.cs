@@ -79,6 +79,17 @@ public class AnalyzeTests
     }
 
     [Fact]
+    public void Picks_what_fixes_each_pc()
+    {
+        var laptop = Small.Concat(new[] { "grafica|NVIDIA GeForce RTX 3050 Laptop GPU~0~oem2.inf", "reintento|20261201", "reintento|20261209" }).ToArray();
+        var shaky = Seen((Measure.Router, 12), (Measure.RouterJitter, 22), (Measure.RouterLoss, 6));
+        var picks = Picks(Pc(laptop), shaky, Use.Games, true);
+        Assert.All(new[] { "juegos-grafica", "disco-sata", "banda" }, id => Assert.True(picks[id].Marked, id)); Assert.False(picks["turbo-bateria"].Marked);
+        Assert.All(new[] { "juegos-grafica", "disco-sata", "banda" }, id => Assert.False(Picks(Pc(Small), new Measures(), Use.Games, true).ContainsKey(id), id));
+        Assert.All(new[] { "juegos-grafica", "disco-sata", "banda", "turbo-bateria" }, id => Assert.False(Picks(Pc(Tower), shaky, Use.Games, false).ContainsKey(id), id));
+    }
+
+    [Fact]
     public void Work_keeps_the_browser_as_it_is()
     {
         var picks = Picks(Pc(Small), new Measures(), Use.Work);

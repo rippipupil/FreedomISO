@@ -436,6 +436,20 @@ public static class TweakCatalog
         },
         new Tweak
         {
+            Id = "juegos-grafica", Group = Speed, Impact = Depends,
+            Name = "Juegos en la gráfica potente", Detail = "Con dos gráficas, tus juegos usan siempre la buena. Solo los que Windows ya ha reconocido.",
+            Cost = "Los juegos sencillos también la usarán: con batería, dura menos",
+            Scripts = new[] { new ScriptSetting("Juegos", "Juegos-Pon", "Juegos-Vuelve $antes") },
+        },
+        new Tweak
+        {
+            Id = "turbo-bateria", Group = Speed, Impact = Depends,
+            Name = "Sin turbo con batería", Detail = "Sin enchufar, el procesador no se acelera: menos calor, menos ruido y más batería.",
+            Cost = "Con batería, lo pesado va bastante más lento. Enchufado no cambia nada",
+            Scripts = new[] { new ScriptSetting("Turbo", "Turbo-Pon", "Ahorro-Vuelve 'turbo' $antes 2 2") },
+        },
+        new Tweak
+        {
             Id = "integridad", Group = Speed, Impact = Depends, Level = Level.Extreme, Restart = true,
             Name = "Sin integridad de memoria", Detail = "Quita una capa de protección que frena algunos juegos. Es el ajuste que más fps puede dar.",
             Cost = "Tu PC queda menos protegido frente a virus que atacan el sistema, y juegos con antitrampas estricto (FACEIT, Valorant, Battlefield 6) pueden no abrir",
@@ -769,6 +783,13 @@ public static class TweakCatalog
         },
         new Tweak
         {
+            Id = "banda", Group = Network, Impact = Depends,
+            Name = "Wi-Fi: mejor la red de 5 GHz", Detail = "Si tu router da 2,4 y 5 GHz con el mismo nombre, el PC elige la de 5: más rápida y limpia.",
+            Cost = "La conexión se corta unos segundos al aplicarlo. Lejos del router, la de 5 GHz llega peor",
+            Scripts = new[] { new ScriptSetting("Banda", "Banda-Pon", "Banda-Vuelve $antes") },
+        },
+        new Tweak
+        {
             Id = "proxy", Group = Network, Impact = Depends, Level = Level.Careful,
             Name = "No buscar un proxy en la red", Detail = "Windows no pregunta si hay un servidor intermedio antes de conectar. En casa no lo hay.",
             Cost = "En redes de empresa o de estudios que lo usen, algunos programas se quedarán sin internet",
@@ -822,6 +843,13 @@ public static class TweakCatalog
             Name = "Discos duros siempre girando", Detail = "Un disco duro mecánico no se para, y no tarda segundos en responder. En un SSD no cambia nada.",
             Cost = "Algo más de consumo y ruido",
             Scripts = new[] { Saving("discos", "1200 600") },
+        },
+        new Tweak
+        {
+            Id = "disco-sata", Group = Disk, Impact = Depends,
+            Name = "Disco SATA sin adormecerse", Detail = "La conexión del disco no se duerme. Úsalo si el PC se congela segundos con el disco al 100 %.",
+            Cost = "En un portátil gasta algo más de batería",
+            Scripts = new[] { new ScriptSetting("Sata", "Ahorro-Pon 'sata' (Plan) 0 0", "Ahorro-Vuelve 'sata' $antes (Fabrica 'sata' 'Ac' 1) (Fabrica 'sata' 'Dc' 2)") },
         },
         new Tweak
         {

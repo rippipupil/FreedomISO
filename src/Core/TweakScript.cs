@@ -69,6 +69,7 @@ public static class TweakScript
         try { Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -eq 14 } | ForEach-Object { Dato 'cable' $_.ReceiveLinkSpeed } } catch { }
         try { $r = @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' }); if (!@($r | Where-Object { $_.NdisPhysicalMedium -eq 14 }).Count) { $r | Where-Object { $_.NdisPhysicalMedium -eq 9 } | ForEach-Object { Dato 'wifi' $_.ReceiveLinkSpeed } } } catch { }
         try { if (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.DisplayName -like 'NVIDIA App*' }) { Dato 'nvidia' 1 } } catch { }
+        try { if (@(Get-AppxPackage -AllUsers -Name Microsoft.GamingApp).Count) { Dato 'xbox' 1 } } catch { }
         try { Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 100 } -MaxEvents 60 | ForEach-Object {
             $total = (([xml]$_.ToXml()).Event.EventData.Data | Where-Object { $_.Name -eq 'BootTime' }).'#text'
             Dato 'arranque' ([string]$_.TimeCreated.ToFileTimeUtc() + '~' + $total) } } catch { }
@@ -215,6 +216,43 @@ public static class TweakScript
             Set-ItemProperty $dx -Name DirectXUserGlobalSettings -Value $texto -ErrorAction Stop
         }
 
+        # Los juegos que Windows ha reconocido, y la gráfica que tiene elegida cada uno. Si ya elegiste tú, no se toca.
+        $fuerte = 'NVIDIA|GeForce|Radeon.* RX|Arc.* [AB]\d{3}'
+        function Juegos-Lista {
+            $r = (Get-ItemProperty ('Registry::HKEY_USERS\' + $user + '\System\GameConfigStore\Children\*') -ErrorAction SilentlyContinue).MatchedExeFullPath
+            $r | Where-Object { $_ -like '*.exe' -and $_ -notlike '*\WindowsApps\*' -and [IO.File]::Exists($_) } | Sort-Object -Unique
+        }
+        function Juegos-Valor($j) { $p = Get-ItemProperty $dx -ErrorAction SilentlyContinue; if ($p) { $v = $p.PSObject.Properties[$j]; if ($v) { [string]$v.Value } } }
+        function Juegos-Sin { Juegos-Lista | Where-Object { [string](Juegos-Valor $_) -notmatch 'GpuPreference=0*[1-9]' } }
+        function Juegos {
+            $g = @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Name })
+            if (!@($g -match $fuerte).Count -or !@(@($g -notmatch $fuerte) -match 'Intel|AMD|Radeon').Count) { 'na'; 'Este PC no tiene dos gráficas entre las que elegir'; return }
+            $l = @(Juegos-Lista); $sin = @(Juegos-Sin)
+            if (!$l.Count) { 'na'; 'Windows aún no ha reconocido ningún juego. Juega a uno y vuelve'; return }
+            if ($sin.Count) { 'no' } else { 'si' }
+            $ya = @($l | Where-Object { $_ -notin $sin })
+            if ($ya.Count) { $ya -join '|' } else { '-' }
+        }
+        function Juegos-Pon {
+            $sin = @(Juegos-Sin)
+            if (!(Test-Path $dx)) { $null = New-Item $dx -Force -ErrorAction Stop }
+            foreach ($j in $sin) {
+                $texto = [string](Juegos-Valor $j) -replace 'GpuPreference=\d+;?', ''
+                if ($texto -and !$texto.EndsWith(';')) { $texto += ';' }
+                Set-ItemProperty $dx -Name $j -Value ($texto + 'GpuPreference=2;') -ErrorAction Stop
+            }
+            $global:nota = 'Juegos cambiados: ' + $sin.Count + '. Si instalas más, repítelo'
+        }
+        function Juegos-Vuelve($antes) {
+            foreach ($j in @(Juegos-Lista)) {
+                $v = [string](Juegos-Valor $j)
+                if ($j -in ([string]$antes).Split('|') -or $v -notmatch 'GpuPreference=2(;|$)') { continue }
+                $texto = $v -replace 'GpuPreference=2;?', ''
+                if ($texto) { Set-ItemProperty $dx -Name $j -Value $texto -ErrorAction Stop }
+                else { Remove-ItemProperty $dx -Name ([Management.Automation.WildcardPattern]::Escape($j)) -ErrorAction Stop }
+            }
+        }
+
         function Plan { [regex]::Match(((powercfg.exe /getactivescheme) -join ' '), '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}').Value }
         function Plan-Maximo {
             if (((powercfg.exe /list) -join ' ') -notmatch $maximo) {
@@ -237,6 +275,8 @@ public static class TweakScript
             discos = '0012ee47-9041-4b5d-9b77-535fba8b1442', '6738e2c4-e8a5-4a42-b16a-e040e769756e'
             despertar = '238c9fa8-0aad-41ed-83f4-97be242c8f20', 'bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d'
             dormido = 'fea3413e-7e05-4911-9a71-700331f1c294', 'f15576e8-98b7-4186-b944-eafa664402d9'
+            sata = '0012ee47-9041-4b5d-9b77-535fba8b1442', '0b2d69d7-a2a1-449c-9680-f91c70521c60'
+            turbo = '54533251-82be-4824-96c1-47b60b740d00', 'be337238-0d82-4146-a960-4f3749d470c7'
         }
         function Ahorro($n) {
             if ($n -eq 'wifi' -and !@(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.NdisPhysicalMedium -eq 9 }).Count) { 'na'; 'Este PC no tiene Wi-Fi'; return }
@@ -258,6 +298,24 @@ public static class TweakScript
             Ahorro-Pon $n (Plan) $b[1] $b[2]
             if ($b[0] -ne (Plan) -and ((powercfg.exe /list) -join ' ') -match $b[0]) { Ahorro-Pon $n $b[0] $b[1] $b[2] } # se puso con otro plan de energía
         }
+
+        # Lo que trae el plan Equilibrado de este Windows, por si no hay copia.
+        function Fabrica($n, $toma, $si_no) {
+            $a = $ahorros[$n]; $k = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\' + $a[0] + '\' + $a[1] + '\DefaultPowerSchemeValues\381b4222-f694-41f0-9685-ff5bb260df2e'
+            $v = (Get-ItemProperty $k -ErrorAction SilentlyContinue).($toma + 'SettingIndex')
+            if ($null -eq $v) { $si_no } else { $v }
+        }
+        function Sata {
+            if (!@(Get-PhysicalDisk -ErrorAction Stop | Where-Object { $_.BusType -eq 'SATA' }).Count) { 'na'; 'Este PC no tiene discos SATA'; return }
+            Ahorro 'sata'
+        }
+        function Turbo {
+            if (!@(Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue).Count) { 'na'; 'Este PC no tiene batería'; return }
+            $r = @(Ahorro 'turbo'); if ($r[0] -eq 'na') { $r; return }
+            if ($r[1].Split(',')[2] -eq '0') { 'si' } else { 'no' }
+            $r[1]
+        }
+        function Turbo-Pon { $r = @(Turbo); if ($r[0] -eq 'na') { throw $r[1] }; Ahorro-Pon 'turbo' (Plan) $r[1].Split(',')[1] 0 } # enchufado, como estaba
 
         # El modo de energía de Configuración, con la función que Microsoft documenta. El signo # es una comilla doble.
         $rapido = 'ded574b5-45a0-4f42-8737-46345c09c238'
@@ -377,6 +435,33 @@ public static class TweakScript
         function Verde-Vuelve($antes) {
             foreach ($p in @(Verde-Lista)) {
                 $valor = '1'; $clave = Verde-Clave $p
+                foreach ($a in $antes.Split('|')) { if ($a.StartsWith($clave)) { $valor = $a.Substring($clave.Length) } }
+                if ([string]$p.RegistryValue -ne $valor) { $p | Set-NetAdapterAdvancedProperty -RegistryValue $valor -ErrorAction Stop }
+            }
+        }
+
+        # La banda preferida del Wi-Fi: cada marca la llama y la numera a su manera, así que se busca por su texto.
+        function Banda-Valor($p, $ghz) {
+            for ($i = 0; $i -lt @($p.ValidDisplayValues).Count; $i++) {
+                $t = [string]@($p.ValidDisplayValues)[$i]
+                if ($t -match ('(^|[^.\d])' + $ghz + '(\.\d)?\s*G') -and $t -notmatch '2\.4|only|solo') { return [string]@($p.ValidRegistryValues)[$i] }
+            }
+        }
+        function Banda-Lista {
+            Get-NetAdapterAdvancedProperty -Name * -ErrorAction SilentlyContinue |
+                Where-Object { ($_.RegistryKeyword -in 'RoamingPreferredBandType', 'PreferredBand', 'PreferBand' -or $_.DisplayName -match '^Prefer(red)? Band|^Banda preferida') -and (Banda-Valor $_ 5) }
+        }
+        function Banda-Falta { Banda-Lista | Where-Object { [string]$_.RegistryValue -notin @((Banda-Valor $_ 5), (Banda-Valor $_ 6) | Where-Object { $_ }) } }
+        function Banda {
+            $p = @(Banda-Lista)
+            if (!$p.Count) { 'na'; 'Tu tarjeta de red no deja elegir la banda'; return }
+            if (@(Banda-Falta).Count) { 'no' } else { 'si' }
+            @($p | ForEach-Object { (Verde-Clave $_) + [string]$_.RegistryValue }) -join '|'
+        }
+        function Banda-Pon { foreach ($p in @(Banda-Falta)) { $p | Set-NetAdapterAdvancedProperty -RegistryValue (Banda-Valor $p 5) -ErrorAction Stop } }
+        function Banda-Vuelve($antes) {
+            foreach ($p in @(Banda-Lista)) {
+                $valor = [string]$p.DefaultRegistryValue; if (!$valor) { $valor = '0' }; $clave = Verde-Clave $p
                 foreach ($a in $antes.Split('|')) { if ($a.StartsWith($clave)) { $valor = $a.Substring($clave.Length) } }
                 if ([string]$p.RegistryValue -ne $valor) { $p | Set-NetAdapterAdvancedProperty -RegistryValue $valor -ErrorAction Stop }
             }

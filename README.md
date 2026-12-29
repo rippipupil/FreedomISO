@@ -26,7 +26,7 @@ Enciende y apaga lo que se abre con Windows. No borra nada.
 
 ## Optimizar
 
-Son 115 ajustes en 9 sectores: RAM, segundo plano, CPU y juegos, ratón y teclado, escritorio, arranque y apagado, red, disco y privacidad. Están en `src/Core/TweakCatalog.cs`. Cada tarjeta dice cuánto se nota; los que no dan velocidad (casi todos los de privacidad) también lo dicen. Abajo pone su riesgo: mínimo, bajo, medio o alto.
+Son 119 ajustes en 9 sectores: RAM, segundo plano, CPU y juegos, ratón y teclado, escritorio, arranque y apagado, red, disco y privacidad. Están en `src/Core/TweakCatalog.cs`. Cada tarjeta dice cuánto se nota; los que no dan velocidad (casi todos los de privacidad) también lo dicen. Abajo pone su riesgo: mínimo, bajo, medio o alto.
 
 Antes de cambiar algo, el valor anterior se guarda en `HKLM\SOFTWARE\FreedomISO`; al apagar el interruptor se devuelve tal cual. Si un ajuste falla a medias, se deshace solo. Antes del primer cambio se intenta crear un punto de restauración.
 
@@ -40,7 +40,7 @@ No tienen vuelta atrás: los que ponen «Se hace una vez», las capturas que Rec
 
 **Comparar** enseña el antes y el después: el tiempo de arranque que apunta el propio Windows (suceso 100 de Diagnostics-Performance, el valor central de los últimos 5 de cada lado), la RAM y los procesos. «Empezar de cero» guarda un punto de partida nuevo, para probar un ajuste suelto.
 
-**Consejos** (el botón junto a la RAM): lo que la app ve en tu PC pero no puede cambiar: un disco que falla o está lleno, el cable del monitor en la placa base, la gráfica sin su driver, varios antivirus a la vez, errores del procesador o la RAM, una BIOS de Intel sin su arreglo, Resizable BAR apagado, poca RAM, un driver de gráfica viejo, un Wi-Fi lento, los programas que siguen abiertos al cerrarlos, los que retrasan el arranque o los que más RAM usan ahora, entre otros. No envía nada. Las reglas están en `src/Core/Advice.cs`.
+**Consejos** (el botón junto a la RAM): lo que la app ve en tu PC pero no puede cambiar: un disco que falla o está lleno, el cable del monitor en la placa base, la gráfica sin su driver, varios antivirus a la vez, errores del procesador o la RAM, una BIOS de Intel sin su arreglo, Resizable BAR apagado, poca RAM, un driver de gráfica viejo, un Wi-Fi lento, un programa de luces RGB que puede dar tirones, Linux en Windows sin tope de memoria, el modo Xbox sin probar, los programas que siguen abiertos al cerrarlos, los que retrasan el arranque o los que más RAM usan ahora, entre otros. No envía nada. Las reglas están en `src/Core/Advice.cs`.
 
 ## Analizar
 
@@ -57,7 +57,7 @@ Las reglas están en `src/Core/Plan.cs` y `src/Core/Diagnosis.cs`.
 | Riesgo | Qué significa | En el plan |
 |---|---|---|
 | Mínimo | No pierdes nada | Sale marcado |
-| Bajo | Pierdes una comodidad, y la tarjeta dice cuál | Sale marcado |
+| Bajo | Pierdes una comodidad, y la tarjeta dice cuál | Sale marcado, salvo si depende de tu gusto |
 | Medio | Algo que uses puede dejar de funcionar | Se propone sin marcar |
 | Alto | Menos seguridad o estabilidad | No se propone |
 
@@ -73,7 +73,9 @@ Las reglas están en `src/Core/Plan.cs` y `src/Core/Diagnosis.cs`.
 | Quitar la compresión de memoria | Gasta más RAM, no menos |
 | `Win32PrioritySeparation` | El valor recomendado hace lo mismo que el de fábrica |
 | `DisableOverlays` contra los tirones | Quien mantiene la herramienta de ese arreglo lo retiró porque cerraba juegos DX12 ([GitHub](https://github.com/RedDot-3ND7355/MPO-GPU-FIX/issues/26)). Aquí se usa `OverlayTestMode` |
-| Controlador NVMe nativo por registro | En compilaciones nuevas ya no funciona, y Microsoft aún no lo da por bueno en Windows 11 |
+| Controlador NVMe nativo por registro | Microsoft bloqueó el truco, y forzarlo ha dado problemas con BitLocker y con programas de copias ([Tom's Hardware](https://www.tomshardware.com/software/windows/microsoft-blocks-the-registry-hack-trick-that-unlocked-native-nvme-performance-on-windows-11)). En Windows 11 aún no tiene soporte |
+| Buscar redes Wi-Fi apagado (`netsh wlan set autoconfig enabled=no`) | Quita subidas de ping a algunos, pero hay que repetirlo en cada arranque ([Tom's Hardware](https://forums.tomshardware.com/threads/sudden-ping-latency-spikes-in-windows-11.3851231)) |
+| Caché de sombreadores de NVIDIA a 10 GB | Solo hay opiniones de usuarios, y no se ponen de acuerdo |
 | `GlobalTimerResolutionRequests` | No hay mediciones que demuestren que mejore los juegos |
 | Quitar la moderación de interrupciones | Microsoft la cita para latencia mínima, pero son microsegundos y gasta más procesador |
 | Forzar o quitar HAGS | Casi no cambia los fps, y sin él no funciona la generación de fotogramas de DLSS |
