@@ -53,6 +53,15 @@ public static class TweakScript
         try { Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 101, 103; StartTime = (Get-Date).AddDays(-30) } -MaxEvents 100 | ForEach-Object {
             $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }
             Dato 'lento' ((@($(if ($d.FriendlyName) { $d.FriendlyName } else { $d.Name }), $d.DegradationTime, $d.CompanyName) | ForEach-Object { ([string]$_ -replace '[~\s]+', ' ').Trim() }) -join '~') } } catch { }
+        $mes = (Get-Date).AddDays(-30)
+        try { Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 129, 153; StartTime = $mes } -MaxEvents 300 | Where-Object { $_.ProviderName -match '^(disk|stor|iaStor|nvme|secnvme|amd_sata|rcraid)' } |
+            ForEach-Object { Dato 'reintento' $_.TimeCreated.ToString('yyyyMMdd') } } catch { }
+        try { Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WHEA-Logger'; Id = 18, 19, 47; StartTime = $mes } -MaxEvents 100 |
+            ForEach-Object { Dato 'fallo' ($_.TimeCreated.ToString('yyyyMMdd') + '~' + $_.Id) } } catch { }
+        try { $c = Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0'; $r = [byte[]]$c.'Update Revision'
+            Dato 'procesador' ([string]$c.ProcessorNameString + '~' + [string]$c.Identifier + '~' + [BitConverter]::ToUInt32($r, $r.Length - 4)) } catch { }
+        try { $n = $env:SystemRoot + '\System32\nvidia-smi.exe'
+            if ((Test-Path $n) -and ((& $n -q -d MEMORY) -join ' ') -match 'BAR1 Memory Usage\s+Total\s*:\s*(\d+) MiB') { Dato 'barra' $Matches[1] } } catch { }
         try { Get-CimInstance -ClassName Win32_PhysicalMemory | ForEach-Object { Dato 'ram' ((@($_.Capacity, $_.Speed, $_.ConfiguredClockSpeed, $_.FormFactor) | ForEach-Object { [string]$_ }) -join '~') } } catch { }
         try { Get-Partition -DriveLetter $env:SystemDrive[0] | Get-Disk | Get-PhysicalDisk | ForEach-Object { Dato 'disco' $_.MediaType } } catch { }
         try { $c = Get-BitLockerVolume -MountPoint $env:SystemDrive; Dato 'cifrado' ([string]$c.VolumeStatus + '~' + [string]$c.EncryptionMethod) } catch { }

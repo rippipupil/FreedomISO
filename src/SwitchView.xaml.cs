@@ -38,6 +38,7 @@ public partial class SwitchView
     public void Setup(ISwitchSource source, IEnumerable<(string Label, Func<SwitchItem, bool> Match)> filters, string loading, string empty, bool tuning = false)
     {
         (_source, _loadingText, _emptyText, _tuning) = (source, loading, empty, tuning);
+        if (!tuning) List.GroupStyle.Clear(); // sin sectores, su panel pondría las tarjetas en una sola columna
         _view = CollectionViewSource.GetDefaultView(_rows);
         _view.Filter = row => _filters.First(f => f.Button.IsChecked == true).Match(((SwitchRow)row).Item);
         foreach (var (label, match) in filters)

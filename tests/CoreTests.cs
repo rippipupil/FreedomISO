@@ -513,6 +513,96 @@ public class StartupTests
     public void Judges(string name, Verdict verdict) => Assert.Equal(verdict, StartupApproval.Judge(name).Verdict);
 }
 
+public class BackgroundTests
+{
+    static bool Offer(string name, string company, string file = @"C:\Program Files\X\x.exe") => BackgroundRules.Offer(name, name, file, company, @"C:\Windows");
+
+    [Theory]
+    [InlineData("AdobeARMservice", "Adobe Inc.", true)]
+    [InlineData("Preset Manager", "Placer Ltd", true)] // lleva "eset" y "acer" dentro
+    [InlineData("ekrn", "ESET", false)]
+    [InlineData("vgc", "Riot Vanguard", false)]
+    [InlineData("EasyAntiCheat_EOS", "Epic Games", false)]
+    [InlineData("OneDrive Updater Service", "Microsoft Corporation", false)]
+    [InlineData("nvtelemetrycontainer", "NVIDIA Corporation", false)] // lo lleva un ajuste
+    public void Offers_only_what_is_safe_to_touch(string name, string company, bool offered) => Assert.Equal(offered, Offer(name, company));
+
+    [Fact]
+    public void Never_offers_pieces_of_windows()
+    {
+        Assert.False(Offer("NVDisplay", "NVIDIA", @"c:\windows\System32\DriverStore\nv.exe"));
+        Assert.True(Offer("Otro", "ACME", @"C:\WindowsTools\x.exe"));
+        Assert.False(Offer("Otro", "ACME", ""));
+    }
+
+    [Theory]
+    [InlineData("AdobeARMservice", "Adobe Inc.", Verdict.Expendable)]
+    [InlineData("GoogleUpdaterService140", "Google LLC", Verdict.Expendable)]
+    [InlineData("LogiOptionsPlus", "Logitech", Verdict.Careful)]
+    [InlineData("NordVPN Service", "nordvpn s.a.", Verdict.Careful)]
+    [InlineData("Intelligent Placer", "ACME", Verdict.None)]
+    [InlineData("SupportAssistAgent", "Dell Inc.", Verdict.Expendable)]
+    public void Judges_background(string name, string company, Verdict verdict) => Assert.Equal(verdict, BackgroundRules.Judge(name, name, @"C:\X\x.exe", company).Verdict);
+
+    [Fact]
+    public void Company_ending_in_a_dot() => Assert.StartsWith("De Ejemplo S.L. Si", BackgroundRules.Judge("x", "x", "x.exe", "Ejemplo S.L.").Note);
+
+    static string Xml(string trigger, string on = "true", string command = @"""C:\X\x.exe""") =>
+        $"\uFEFF<?xml version=\"1.0\" encoding=\"UTF-16\"?><Task xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\"><Triggers>{trigger}</Triggers><Settings><Enabled>{on}</Enabled></Settings><Actions><Exec><Command>{command}</Command></Exec></Actions></Task>";
+
+    [Fact]
+    public void Reads_only_tasks_that_open_with_windows()
+    {
+        Assert.Equal((true, @"C:\X\x.exe"), BackgroundRules.Task(Xml("<LogonTrigger/>")));
+        Assert.Equal((false, @"C:\X\x.exe"), BackgroundRules.Task(Xml("<BootTrigger><Enabled>true</Enabled></BootTrigger>", "false")));
+        Assert.Null(BackgroundRules.Task(Xml("<LogonTrigger><Enabled>false</Enabled></LogonTrigger>")));
+        Assert.Null(BackgroundRules.Task(Xml("<CalendarTrigger/>")));
+        Assert.Null(BackgroundRules.Task(Xml("<LogonTrigger/>", command: "")));
+        Assert.Null(BackgroundRules.Task("esto no es xml"));
+        Assert.Null(BackgroundRules.Task(""));
+    }
+
+    [Fact]
+    public void Footer_says_kind_and_memory()
+    {
+        Assert.Equal("Servicio", BackgroundRules.Foot("Servicio", 0));
+        Assert.StartsWith("Servicio · 45", BackgroundRules.Foot("Servicio", 45L << 20));
+        Assert.True(BackgroundRules.WasDelayed("2,1"));
+        Assert.False(BackgroundRules.WasDelayed("2,0"));
+        Assert.False(BackgroundRules.WasDelayed(null));
+    }
+
+    static bool Says(string title, params string[] facts) => Advice.From(facts.Select(f => "DATO\t" + f)).Any(a => a.Title.Contains(title));
+
+    [Fact]
+    public void Hardware_trouble_needs_to_repeat()
+    {
+        Assert.False(Says("sin contestar", "reintento\t20261201", "reintento\t20261201"));
+        Assert.True(Says("sin contestar", "reintento\t20261201", "reintento\t20261205"));
+        Assert.False(Says("dando errores", "fallo\t20261201~19", "fallo\t20261201~47"));
+        Assert.True(Says("dando errores", "fallo\t20261201~19", "fallo\t20261202~19"));
+        Assert.True(Says("dando errores", "fallo\t20261201~18"));
+    }
+
+    [Theory]
+    [InlineData("13th Gen Intel(R) Core(TM) i7-13700K~Intel64 Family 6 Model 183 Stepping 1~297", true)] // 0x129
+    [InlineData("13th Gen Intel(R) Core(TM) i7-13700K~Intel64 Family 6 Model 183 Stepping 1~299", false)] // 0x12B
+    [InlineData("Intel(R) Core(TM) i9-14900HX~Intel64 Family 6 Model 183 Stepping 1~297", false)]
+    [InlineData("13th Gen Intel(R) Core(TM) i5-13400~Intel64 Family 6 Model 191 Stepping 2~50", false)]
+    [InlineData("AMD Ryzen 7 7800X3D 8-Core Processor~AMD64 Family 25 Model 97 Stepping 2~174", false)]
+    public void Old_intel_microcode(string cpu, bool told) => Assert.Equal(told, Says("Actualiza la BIOS", "procesador\t" + cpu));
+
+    [Fact]
+    public void Resizable_bar()
+    {
+        const string card = "grafica\tNVIDIA GeForce RTX 4070~2560~oem7.inf";
+        Assert.True(Says("Resizable BAR", card, "barra\t256"));
+        Assert.False(Says("Resizable BAR", card, "barra\t16384"));
+        Assert.False(Says("Resizable BAR", card, "barra\t256", "bateria\t1"));
+        Assert.False(Says("Resizable BAR", "grafica\tNVIDIA GeForce RTX 2070~2560~oem7.inf", "barra\t256"));
+    }
+}
+
 public class CleanerTests
 {
     [Fact]

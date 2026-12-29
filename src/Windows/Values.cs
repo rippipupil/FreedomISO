@@ -63,6 +63,12 @@ static class Values
         key.SetValue(name, value);
     }
 
+    public static void Forget(string id, string name)
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(Backup + id, true);
+        key?.DeleteValue(name, false);
+    }
+
     public static void Forget(string id) => Registry.LocalMachine.DeleteSubKeyTree(Backup + id, false);
 
     /// <summary>Una carpeta del usuario de la sesión, que puede no ser quien ejecuta FreedomISO.</summary>

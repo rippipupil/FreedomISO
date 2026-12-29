@@ -18,7 +18,9 @@ sealed class DemoSwitches : ISwitchSource
             "DATO\tlento\tEjemplo Updater~3200~X", "DATO\tlento\tEjemplo Updater~3200~X", "DATO\tuso\tchrome~3221225472", "DATO\tuso\tDiscord~734003200" } };
 
     public static DemoSwitches Startup() => new(new[] { "Discord", "Microsoft OneDrive", "Microsoft Teams", "Realtek HD Audio Universal Service", "Spotify", "Steam", "Windows Security notification icon (SecurityHealth)", "Logitech G HUB" }
-        .Select(n => StartupApps.Item(n, n, new AppItem { Name = n }, true, StartupApproval.Judge(n))));
+        .Select(n => StartupApps.Item(n, n, new AppItem { Name = n }, true, StartupApproval.Judge(n)))
+        .Concat(new[] { ("AdobeARMservice", "Adobe Acrobat Update Service", "Adobe Inc.", "Servicio", 6), ("CorsairService", "Corsair Service", "Corsair Memory, Inc.", "Servicio", 45), ("Ejemplo", "Ejemplo Sync Helper", "Ejemplo S.L.", "Servicio", 118), ("MSIAfterburner", "MSI Afterburner", "MSI", "Tarea", 0) }
+            .Select(s => StartupApps.Item(s.Item1, s.Item2, new AppItem { Name = s.Item2 }, true, BackgroundRules.Judge(s.Item1, s.Item2, "", s.Item3), BackgroundRules.Foot(s.Item4, (long)s.Item5 << 20)))));
 
     public Task<List<SwitchItem>> LoadAsync() => Task.FromResult(_items);
     public string Notice => "";

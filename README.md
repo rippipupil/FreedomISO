@@ -16,7 +16,12 @@ Para Windows 11 (Home y Pro). Quita programas, decide qué arranca con el PC y p
 
 ## Arranque
 
-Enciende y apaga lo que se abre con Windows, igual que el Administrador de tareas: registro, carpeta Inicio y apps de la Store. No borra nada.
+Enciende y apaga lo que se abre con Windows. No borra nada.
+
+- **Programas:** igual que el Administrador de tareas: registro, carpeta Inicio y apps de la Store.
+- **Servicios de otras marcas:** la tarjeta dice cuánta RAM ocupa cada uno. Apagarlo es pasarlo a manual, no desactivarlo: su programa aún puede pedirlo. Cómo estaba se guarda en `HKLM\SOFTWARE\FreedomISO\arranque`.
+- **Tareas de otras marcas** que se abren al encender el PC o al entrar en la sesión.
+- **No enseña** los servicios de Microsoft, los drivers, los antivirus ni los antitrampas de los juegos. Las reglas están en `src/Core/BackgroundRules.cs`.
 
 ## Optimizar
 
@@ -32,7 +37,7 @@ No tienen vuelta atrás: los que ponen «Se hace una vez», las capturas que Rec
 
 **Comparar** enseña el antes y el después: el tiempo de arranque que apunta el propio Windows (suceso 100 de Diagnostics-Performance, el valor central de los últimos 5 de cada lado), la RAM y los procesos. «Empezar de cero» guarda un punto de partida nuevo, para probar un ajuste suelto.
 
-**Consejos** (el botón junto a la RAM): lo que la app ve en tu PC pero no puede cambiar: un disco que falla o está lleno, el cable del monitor en la placa base, la gráfica sin su driver, varios antivirus a la vez, los programas que retrasan el arranque o los que más RAM usan ahora, entre otros. No envía nada. Las reglas están en `src/Core/Advice.cs`.
+**Consejos** (el botón junto a la RAM): lo que la app ve en tu PC pero no puede cambiar: un disco que falla o está lleno, el cable del monitor en la placa base, la gráfica sin su driver, varios antivirus a la vez, errores del procesador o la RAM, una BIOS de Intel sin su arreglo, Resizable BAR apagado, los programas que retrasan el arranque o los que más RAM usan ahora, entre otros. No envía nada. Las reglas están en `src/Core/Advice.cs`.
 
 ### Trucos famosos que NO están, y por qué
 

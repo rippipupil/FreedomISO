@@ -9,12 +9,14 @@ using Microsoft.Win32;
 
 namespace FreedomISO.Windows;
 
-/// <summary>Los programas que se abren al encender el PC. Se apagan igual que en el Administrador de tareas: no se borra nada.</summary>
+/// <summary>Los programas, servicios y tareas que se abren al encender el PC. Los programas se apagan igual que en el Administrador de tareas: no se borra nada.</summary>
 sealed class StartupApps : ISwitchSource
 {
     const string Current = @"Software\Microsoft\Windows\CurrentVersion\";
     const string Approved = Current + @"Explorer\StartupApproved\";
     static readonly string Tasks = SessionUser.Sid + @"\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData";
+
+    const string ServiceId = "servicio|", TaskId = "tarea|";
 
     /// <summary>Dónde se apunta si arranca: en el registro clásico o en el de las apps de la Store.</summary>
     readonly Dictionary<string, (bool User, string Key, string Name, bool Store)> _places = new();
@@ -35,6 +37,9 @@ sealed class StartupApps : ISwitchSource
         FromFolder(items, true, Values.UserFolder("Startup"));
         FromFolder(items, false, Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup));
         FromStore(items);
+        foreach (var part in new Action<List<SwitchItem>>[] { FromServices, FromTasks })
+            try { part(items); }
+            catch (Exception e) { RunLog.Add($"Arranque: {e.GetType().Name} {e.Message}"); } // lo demás se enseña igual
         RunLog.Add($"Programas de arranque: {items.Count}");
         return items.OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     });
@@ -89,9 +94,28 @@ sealed class StartupApps : ISwitchSource
         }
     }
 
-    internal static SwitchItem Item(string id, string name, AppItem app, bool on, (Verdict Verdict, string Note) known) => new()
+    void FromServices(List<SwitchItem> items)
     {
-        Id = id, Name = name, App = app, On = on, Detail = known.Note.Length > 0 ? known.Note : "Se abre al encender el PC",
+        foreach (var (name, title, file, on) in Services.Read())
+            AddBackground(items, ServiceId + name, name, title, file, on, () => BackgroundRules.Foot("Servicio", Services.Memory(name)));
+    }
+
+    void FromTasks(List<SwitchItem> items)
+    {
+        foreach (var (path, file, on) in LogonTasks.Read())
+            AddBackground(items, TaskId + path, path, Describe(file) ?? Path.GetFileName(path), file, on, () => "Tarea");
+    }
+
+    static void AddBackground(List<SwitchItem> items, string id, string name, string title, string file, bool on, Func<string> foot)
+    {
+        var company = Company(file);
+        if (!BackgroundRules.Offer(name, title, file, company, Environment.GetFolderPath(Environment.SpecialFolder.Windows))) return;
+        items.Add(Item(id, title, new AppItem { Name = title, Icon = file + ",0" }, on, BackgroundRules.Judge(name, title, file, company), foot()));
+    }
+
+    internal static SwitchItem Item(string id, string name, AppItem app, bool on, (Verdict Verdict, string Note) known, string foot = "Programa") => new()
+    {
+        Id = id, Name = name, App = app, On = on, Foot = foot, Detail = known.Note.Length > 0 ? known.Note : "Se abre al encender el PC",
         Level = known.Verdict == Verdict.Careful ? Level.Careful : Level.Safe,
         Badge = known.Verdict switch { Verdict.Expendable => "Prescindible", Verdict.Careful => "Cuidado", _ => "" },
     };
@@ -103,6 +127,7 @@ sealed class StartupApps : ISwitchSource
 
     public Task<SwitchResult> SetAsync(SwitchItem item, bool on) => Task.Run(() =>
     {
+        if (item.Id.StartsWith(ServiceId) || item.Id.StartsWith(TaskId)) return SetBackground(item, on);
         var (user, path, name, store) = _places[item.Id];
         if (store)
         {
@@ -115,6 +140,22 @@ sealed class StartupApps : ISwitchSource
         RunLog.Add($"  Arranque {item.Id}: {(now ? "encendido" : "apagado")}");
         return now == on ? new SwitchResult(Outcome.Done, on ? "Se abrirá con Windows" : "Ya no se abre solo") : new SwitchResult(Outcome.Failed, "Windows no ha guardado el cambio");
     });
+
+    static SwitchResult SetBackground(SwitchItem item, bool on)
+    {
+        var service = item.Id.StartsWith(ServiceId);
+        var name = item.Id.Substring((service ? ServiceId : TaskId).Length);
+        if (service) Services.Set(name, on); else LogonTasks.Set(name, on);
+        var now = service ? Services.IsOn(name) : LogonTasks.IsOn(name);
+        RunLog.Add($"  Arranque {item.Id}: {(now == true ? "encendido" : "apagado")}");
+        return now == on ? new SwitchResult(Outcome.Done, on ? "Se abrirá con Windows" : "Ya no se abre solo desde el próximo arranque") : new SwitchResult(Outcome.Failed, "Windows no ha guardado el cambio");
+    }
+
+    static string Company(string file)
+    {
+        try { return FileVersionInfo.GetVersionInfo(file).CompanyName?.Trim() ?? ""; }
+        catch (Exception e) when (e is IOException or ArgumentException) { return ""; }
+    }
 
     static string? Describe(string file)
     {

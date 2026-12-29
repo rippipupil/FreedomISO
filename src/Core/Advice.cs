@@ -20,6 +20,9 @@ public sealed class Advice
     /// <summary>La revisión de 26H2 desde la que Microsoft da por hechas sus mejoras de memoria.</summary>
     const int LeanRevision = 9818;
 
+    /// <summary>El microcódigo con el que Intel corrigió el voltaje de los Core de 13.ª y 14.ª generación de sobremesa.</summary>
+    const long SafeMicrocode = 0x12B;
+
     static readonly HashSet<string> OfWindows = new(StringComparer.OrdinalIgnoreCase)
     {
         "_Total", "Idle", "System", "Secure System", "Registry", "Memory Compression", "svchost", "dwm", "explorer", "csrss", "lsass", "wininit", "winlogon", "services", "smss", "fontdrvhost", "sihost",
@@ -49,6 +52,17 @@ public sealed class Advice
         var failing = Parts(facts["salud"], 2).Where(d => d[1] is "Warning" or "Unhealthy").Select(d => d[0].Trim()).ToList();
         if (failing.Count > 0)
             advice.Add(new Advice("Haz una copia de tus archivos hoy", $"Windows dice que está fallando: {List(failing)}. Un disco así va lento y puede dejar de funcionar sin más aviso. Después, cámbialo"));
+
+        // Un reintento suelto le pasa a cualquiera: cuenta si se repite en días distintos.
+        else if (facts["reintento"].Distinct().Count() > 1)
+            advice.Add(new Advice("Un disco se queda sin contestar", $"Windows lo ha apuntado en {facts["reintento"].Distinct().Count()} días distintos del último mes. Mientras pasa, el PC se congela unos segundos. Haz una copia de tus archivos, revisa que el disco esté bien enchufado y actualiza su firmware"));
+
+        var errors = Parts(facts["fallo"], 2);
+        if (errors.Any(e => e[1] == "18") || errors.Select(e => e[0]).Distinct().Count() > 1)
+            advice.Add(new Advice("Tu procesador o tu RAM están dando errores", "Windows los ha apuntado este mes, y acaban en tirones, cierres o pantallas azules. Si usas XMP, EXPO, overclock o undervolt, quítalo unos días para probar. Después, actualiza la BIOS"));
+
+        if (Parts(facts["procesador"], 3).Any(c => Regex.IsMatch(c[0], @"\bi[579]-1[34]\d{3}(K|KF|KS|F)?(\s|$)") && c[1].Contains("Model 183 ") && Number(c[2]) is > 0 and < SafeMicrocode))
+            advice.Add(new Advice("Actualiza la BIOS cuanto antes", "Tu procesador Intel es de los que pueden estropearse por un fallo de voltaje, y el tuyo aún no tiene el arreglo. Baja la BIOS nueva de la web de tu placa base o de la marca del PC"));
 
         if (int.TryParse(facts["version"].FirstOrDefault(), out var build) && build is >= 22000 and < Build26H2)
             advice.Add(new Advice("Pásate a Windows 11 26H2", "Tienes una versión anterior. La 26H2 gestiona mejor la memoria: en varias pruebas usa entre 1 y 2 GB menos recién encendido, aunque no en todos los PC. Es gratis", true));
@@ -99,6 +113,9 @@ public sealed class Advice
             advice.Add(new Advice("Sube la velocidad de tu RAM", $"Va a {slow[2]} y admite {slow[1]}. Se activa en la BIOS con la opción XMP o EXPO. En juegos puede dar desde nada hasta casi un 20 % más de fps"));
         if (modules.Count == 1 && modules[0][3] is 8 or 12)
             advice.Add(new Advice("Pon un segundo módulo de RAM", "Solo tienes uno, y con dos iguales trabajan a la vez. En algunos juegos los tirones bajan mucho; en otros no cambia nada"));
+
+        if (facts["barra"].FirstOrDefault() == "256" && !facts["bateria"].Any() && cards.Any(c => Regex.IsMatch(c.Name, @"RTX [3-9]0\d0")))
+            advice.Add(new Advice("Activa Resizable BAR", "Tu gráfica lo admite y está apagado. Según el juego da desde nada hasta un 10 % más de fps. Se enciende en la BIOS, como «Resizable BAR» o «Above 4G Decoding». Si un juego va peor, vuelve a quitarlo"));
 
         if (facts["cable"].Any(c => c == "100000000"))
             advice.Add(new Advice("Revisa el cable de red", "Tu conexión por cable va a 100 Mbps cuando casi todas llegan a 1.000. Suele ser un cable viejo o dañado, o la boca del router"));

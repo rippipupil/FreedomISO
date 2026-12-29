@@ -51,7 +51,7 @@ public partial class MainWindow
         ISwitchSource startup = demo ? DemoSwitches.Startup() : new StartupApps(() => _rows.Select(r => r.App).ToList());
         Startup.Setup(startup, new (string, Func<SwitchItem, bool>)[]
         {
-            ("Todos", _ => true), ("Prescindibles", i => i.Badge == "Prescindible"), ("Encendidos", i => i.On),
+            ("Todos", _ => true), ("Prescindibles", i => i.Badge == "Prescindible"), ("Programas", i => i.Foot == "Programa"), ("Servicios y tareas", i => i.Foot != "Programa"), ("Encendidos", i => i.On),
         }, "Buscando qué se abre con Windows…", "Nada se abre con Windows.");
         ISwitchSource tweaks = demo ? DemoSwitches.Tweaks() : new Tweaks();
         Tuning.Setup(tweaks, new[] { ("Todos", (Func<SwitchItem, bool>)(_ => true)) }.Concat(TweakCatalog.Groups.Select(g => (g, (Func<SwitchItem, bool>)(i => i.Group == g)))),

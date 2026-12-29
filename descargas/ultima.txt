@@ -1,5 +1,5 @@
-0.10.0
-5b9602bf16f1787b65f066acbd45b4982cd114fb3d083ee385eac365c2db1139
-La app busca sola qué frena tu PC: pulsa «Ver consejos»
-Te dice qué programas gastan más RAM y cuáles retrasan el arranque
-8 ajustes nuevos: ya son 114
+0.11.0
+aac85a11b4023473b03d414f69349f3da87c03753e45f171ee09ed7ce9463d90
+Arranque enseña también los servicios y tareas de otras marcas, y su RAM
+Consejos avisa de errores del disco, la RAM y el procesador
+Arreglada la cuadrícula de Arranque
