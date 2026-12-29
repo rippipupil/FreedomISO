@@ -38,6 +38,12 @@ static class Values
         }
     }
 
+    public static bool HasBackup(string id)
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(Backup + id);
+        return key?.ValueCount > 0;
+    }
+
     /// <summary>Lo que había antes de tocar un ajuste. Vive en el registro, así que sobrevive a borrar o actualizar FreedomISO.</summary>
     public static string? Before(string id, string name)
     {

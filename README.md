@@ -11,6 +11,7 @@ Para Windows 11 (Home y Pro). Quita programas, decide qué arranca con el PC y p
 
 - **Apps de Windows:** quita la app a tu usuario y luego, con PowerShell, la copia de fábrica y la de los demás usuarios. Si está bloqueada, la desbloquea y repite. Al final comprueba que ya no está.
 - **Programas:** los cierra si están abiertos y los desinstala en silencio. Si eso falla, abre su desinstalador normal.
+- Si una app de Windows que quitaste vuelve con una actualización, te lo dice al abrirse.
 - **No enseña** lo que rompería Windows 11: Microsoft Store, Seguridad de Windows, WebView2 y componentes del sistema.
 - Las etiquetas salen de `src/Core/Catalog.cs`, una lista escrita a mano.
 
@@ -25,7 +26,7 @@ Enciende y apaga lo que se abre con Windows. No borra nada.
 
 ## Optimizar
 
-Son 114 ajustes en 9 sectores: RAM, segundo plano, CPU y juegos, ratón y teclado, escritorio, arranque y apagado, red, disco y privacidad. Están en `src/Core/TweakCatalog.cs`. Cada tarjeta dice cuánto se nota; los que no dan velocidad (casi todos los de privacidad) también lo dicen.
+Son 115 ajustes en 9 sectores: RAM, segundo plano, CPU y juegos, ratón y teclado, escritorio, arranque y apagado, red, disco y privacidad. Están en `src/Core/TweakCatalog.cs`. Cada tarjeta dice cuánto se nota; los que no dan velocidad (casi todos los de privacidad) también lo dicen.
 
 Antes de cambiar algo, el valor anterior se guarda en `HKLM\SOFTWARE\FreedomISO`; al apagar el interruptor se devuelve tal cual. Si un ajuste falla a medias, se deshace solo. Antes del primer cambio se intenta crear un punto de restauración.
 
@@ -33,11 +34,13 @@ No tienen vuelta atrás: los que ponen «Se hace una vez», las capturas que Rec
 
 **Monitor a su máxima velocidad** es el único ajuste que pregunta después: si nadie contesta en 15 segundos, la pantalla vuelve a como estaba.
 
+**Recuperar** sale abajo cuando algo que cambiaste aquí ya no está como lo dejaste: una actualización de Windows u otro programa lo ha deshecho. Lo marca todo para volver a ponerlo; tú pulsas Aplicar. También funciona con los servicios de Arranque.
+
 **Elegir para** marca de golpe los ajustes de un perfil (Cualquier PC, Juegos, Trabajo o Portátil). Solo marca: no aplica ni apaga nada, y nunca elige los de «Cuidado» o «Extremo». Están en `src/Core/Profile.cs`.
 
 **Comparar** enseña el antes y el después: el tiempo de arranque que apunta el propio Windows (suceso 100 de Diagnostics-Performance, el valor central de los últimos 5 de cada lado), la RAM y los procesos. «Empezar de cero» guarda un punto de partida nuevo, para probar un ajuste suelto.
 
-**Consejos** (el botón junto a la RAM): lo que la app ve en tu PC pero no puede cambiar: un disco que falla o está lleno, el cable del monitor en la placa base, la gráfica sin su driver, varios antivirus a la vez, errores del procesador o la RAM, una BIOS de Intel sin su arreglo, Resizable BAR apagado, los programas que retrasan el arranque o los que más RAM usan ahora, entre otros. No envía nada. Las reglas están en `src/Core/Advice.cs`.
+**Consejos** (el botón junto a la RAM): lo que la app ve en tu PC pero no puede cambiar: un disco que falla o está lleno, el cable del monitor en la placa base, la gráfica sin su driver, varios antivirus a la vez, errores del procesador o la RAM, una BIOS de Intel sin su arreglo, Resizable BAR apagado, poca RAM, un driver de gráfica viejo, un Wi-Fi lento, los programas que siguen abiertos al cerrarlos, los que retrasan el arranque o los que más RAM usan ahora, entre otros. No envía nada. Las reglas están en `src/Core/Advice.cs`.
 
 ### Trucos famosos que NO están, y por qué
 
@@ -74,6 +77,7 @@ No tienen vuelta atrás: los que ponen «Se hace una vez», las capturas que Rec
 | HDR automático apagado | Solo está encendido si lo activas tú, y no hay mediciones fiables de lo que cuesta |
 | Comprimir Windows (CompactOS) | Ahorra unos 5 GB de disco, pero el procesador trabaja más para leer cada archivo: lo contrario de lo que se busca aquí ([How-To Geek](https://www.howtogeek.com/windows-11-tools-from-dism-to-compactos-that-free-storage/)) |
 | Dejar libre el 20 % del SSD | Con cuatro SSD casi llenos no se midieron diferencias claras en juegos ([Gigazine](https://gigazine.net/gsc_news/en/20261002-test-game-performance-full-ssd/)). El consejo de la app solo avisa por debajo de 15 GB, porque entonces fallan las actualizaciones |
+| Excluir los juegos del antivirus | No hay mediciones fiables de que ayude, y deja esa carpeta sin vigilar |
 | Apagar los servicios de Bluetooth | Apenas gastan, y un ratón o un teclado Bluetooth deja de funcionar |
 | Apagar el servicio de diagnóstico | Rompe los solucionadores de problemas y el botón Comparar |
 

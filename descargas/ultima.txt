@@ -1,5 +1,5 @@
-0.11.0
-aac85a11b4023473b03d414f69349f3da87c03753e45f171ee09ed7ce9463d90
-Arranque enseña también los servicios y tareas de otras marcas, y su RAM
-Consejos avisa de errores del disco, la RAM y el procesador
-Arreglada la cuadrícula de Arranque
+0.12.0
+80770bffa6ebc801152f62d0ce31dc4b0b028865a7ba9b20a2029974f05a5fa3
+Botón Recuperar: vuelve a poner lo que Windows haya deshecho
+Discord que se cierra de verdad al pulsar la X
+Consejos nuevos: poca RAM, driver viejo, Wi-Fi lento y programas que se quedan abiertos

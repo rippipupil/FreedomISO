@@ -86,6 +86,8 @@ public partial class SwitchView
             ReportButton.Visibility = Visibility.Visible;
         }
         _loading = false;
+        var lost = Lost().Count;
+        if (lost > 0) _summary = lost == 1 ? "1 cambio que hiciste se ha deshecho solo" : lost + " cambios que hiciste se han deshecho solos";
         Refresh();
         try { _facts = await Task.Run(_source.FactsAsync); }
         catch (Exception e) { RunLog.Add($"Datos del PC: {e.GetType().Name} {e.Message}"); }
@@ -124,10 +126,22 @@ public partial class SwitchView
         var count = Pending().Count;
         ApplyButton.IsEnabled = count > 0;
         ApplyButton.Content = count == 0 ? "Aplicar" : "Aplicar " + Changes(count);
+        var lost = Lost().Count;
+        RecoverButton.Content = "Recuperar " + lost;
+        RecoverButton.Visibility = lost > 0 ? Visibility.Visible : Visibility.Collapsed;
         DiscardButton.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Profiles.IsEnabled = !_loading;
         var on = _rows.Count(r => r.Item.On);
         Status.Text = count > 0 ? Changes(count) + " sin aplicar" : _summary.Length > 0 ? _summary : _loading || _rows.Count == 0 ? "" : on == 1 ? "1 encendido" : on + " encendidos";
+    }
+
+    List<SwitchRow> Lost() => _rows.Where(r => r.Item.Lost && !r.Pending).ToList();
+
+    /// <summary>Marca lo que se ha deshecho solo, para volver a dejarlo como la persona lo puso.</summary>
+    void OnRecover(object sender, RoutedEventArgs e)
+    {
+        _filters[0].Button.IsChecked = true; // en «Todos» se ven todos
+        foreach (var row in Lost()) row.Checked = !row.Item.On;
     }
 
     static string Changes(int count) => count == 1 ? "1 cambio" : count + " cambios";
@@ -167,7 +181,7 @@ public partial class SwitchView
     {
         (_working, _stop, _summary) = (true, false, "");
         Main.SetWorking(true);
-        foreach (var button in new[] { ApplyButton, DiscardButton, ReportButton, RestartButton }) button.Visibility = Visibility.Collapsed;
+        foreach (var button in new[] { ApplyButton, DiscardButton, RecoverButton, ReportButton, RestartButton }) button.Visibility = Visibility.Collapsed;
         StopButton.Visibility = Visibility.Visible;
         StopButton.IsEnabled = true;
         Profiles.IsEnabled = CompareButton.IsEnabled = false;

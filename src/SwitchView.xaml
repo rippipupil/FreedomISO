@@ -16,6 +16,7 @@
             <DockPanel>
                 <Button x:Name="ApplyButton" DockPanel.Dock="Right" Style="{StaticResource ApplyButton}" Content="Aplicar" IsEnabled="False" Click="OnApply" />
                 <Button x:Name="DiscardButton" DockPanel.Dock="Right" Style="{StaticResource Button}" Content="Descartar" Margin="0,0,10,0" Visibility="Collapsed" Click="OnDiscard" />
+                <Button x:Name="RecoverButton" DockPanel.Dock="Right" Style="{StaticResource Button}" Margin="0,0,10,0" Visibility="Collapsed" ToolTip="Los cambiaste aquí, y una actualización u otro programa los ha devuelto a como estaban. Solo los marca: no cambia nada hasta que pulses Aplicar." Click="OnRecover" />
                 <Button x:Name="RestartButton" DockPanel.Dock="Right" Style="{StaticResource Button}" Content="Reiniciar el PC" Margin="0,0,10,0" Visibility="Collapsed" Click="OnRestart" />
                 <Button x:Name="ReportButton" DockPanel.Dock="Right" Style="{StaticResource Button}" Content="Copiar informe" Margin="0,0,10,0" Visibility="Collapsed" Click="OnCopyReport" />
                 <Button x:Name="StopButton" DockPanel.Dock="Right" Style="{StaticResource Button}" Content="Parar" Visibility="Collapsed" Click="OnStop" />

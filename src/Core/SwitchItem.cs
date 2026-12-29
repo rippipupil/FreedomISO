@@ -25,6 +25,8 @@ public sealed class SwitchItem
     /// <summary>Se hace una vez y el interruptor vuelve a su sitio, como una limpieza.</summary>
     public bool Once { get; set; }
     public bool On { get; set; }
+    /// <summary>Se cambió desde FreedomISO y algo lo ha devuelto a como estaba: una actualización de Windows o su propio programa.</summary>
+    public bool Lost { get; set; }
     /// <summary>Al encenderlo hay que preguntar si se ve bien, y deshacerlo si nadie contesta.</summary>
     public bool MustConfirm { get; set; }
     /// <summary>Por qué no se puede usar en este PC, o vacío.</summary>

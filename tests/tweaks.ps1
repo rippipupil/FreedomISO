@@ -54,7 +54,7 @@ function Get-CimInstance { [CmdletBinding()] param($Namespace, $ClassName) if ($
     if ($ClassName -eq 'Win32_ComputerSystem') { return [pscustomobject]@{ AutomaticManagedPagefile = $w.AutoPage } }
     if ($ClassName -eq 'Win32_PageFileSetting') { return $w.PageFiles }
     if ($ClassName -eq 'AntiVirusProduct') { return @(('Windows Defender', 0x61100), ('Avast', 0x41000), ('Viejo', 0x40000) | ForEach-Object { [pscustomobject]@{ displayName = $_[0]; productState = [uint32]$_[1] } }) }
-    if ($ClassName -eq 'Win32_VideoController') { return @(('NVIDIA GeForce RTX 4070', $null, 'oem7.inf'), ('Intel(R) UHD Graphics 770', [uint32]1920, 'oem9.inf') | ForEach-Object { [pscustomobject]@{ Name = $_[0]; CurrentHorizontalResolution = $_[1]; InfFilename = $_[2] } }) }
+    if ($ClassName -eq 'Win32_VideoController') { return @(('NVIDIA GeForce RTX 4070', $null, 'oem7.inf'), ('Intel(R) UHD Graphics 770', [uint32]1920, 'oem9.inf') | ForEach-Object { [pscustomobject]@{ Name = $_[0]; CurrentHorizontalResolution = $_[1]; InfFilename = $_[2]; DriverDate = $(if ($_[1]) { $null } else { (Get-Date).AddDays(-400.5) }) } }) }
     if ($ClassName -eq 'Win32_PerfRawData_PerfProc_Process') { return @(('chrome', 600MB), ('chrome#1', 500MB), ('chrome#12', 100MB), ('svchost', 900MB), ('Discord', 1MB) | ForEach-Object { [pscustomobject]@{ Name = $_[0]; WorkingSetPrivate = [uint64]$_[1] } }) }
     if ($ClassName -eq 'Win32_Battery') { return $w.Battery }
     if ($ClassName -eq 'MSPower_DeviceEnable') { return $w.PowerDown }
@@ -97,12 +97,16 @@ function Delete-DeliveryOptimizationCache { [CmdletBinding()] param([switch]$For
 
 $extra = @{ WSAIFabricSvc = 2; InventorySvc = 3; MapsBroker = 2; TrkWks = 2; WMPNetworkSvc = 3; RetailDemo = 3; WalletService = 3; XblAuthManager = 3; XblGameSave = 3; XboxNetApiSvc = 3; whesvc = 2; Ndu = 2; LanmanServer = 2; SSDPSRV = 3; upnphost = 3; fdPHost = 3; FDResPub = 3; HpTouchpointAnalyticsService = 2; SystemUsageReportSvc_QUEENCREEK = 2; ESRV_SVC_QUEENCREEK = 2; NvTelemetryContainer = 2 }
 $scripts = @(Get-ChildItem $Folder -Filter '*.?.si.ps1' | ForEach-Object { $_.Name -replace '\.si\.ps1$' })
+$discordKey = 'Registry::HKEY_USERS\S-1-5-21-1\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders'
+$roaming = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'fiso-' + $PID); $null = [IO.Directory]::CreateDirectory([IO.Path]::Combine($roaming, 'discord')); $discordFile = [IO.Path]::Combine($roaming, 'discord', 'settings.json')
+function Get-Process { [CmdletBinding()] param($Name) if ($w.DiscordOpen) { 1 } }
 function New-World {
+    [IO.File]::WriteAllText($discordFile, '{ "IS_MAXIMIZED": true, "MINIMIZE_TO_TRAY": true, "x": { "y": 1 } }')
     [Energia.Modo]::Actual = [Guid]::Empty; [Energia.Modo]::Error = 0
     $script:w = @{
         Reg = @{
             "$($services)DiagTrack" = @{ Start = 2; DelayedAutostart = 0 }; "$($services)WSearch" = @{ Start = 2; DelayedAutostart = 1 }; "$($services)Spooler" = @{ Start = 2 }; "$($services)AppXSVC" = @{ Start = 2; DelayedAutostart = 0 }
-            'HKLM:\SYSTEM\CurrentControlSet\Control\Power' = @{ HibernateEnabled = 1; HiberFileType = 2; HiberFileSizePercent = 40 }; $hvciKey = @{ Enabled = 1 }; $dxKey = @{ DirectXUserGlobalSettings = 'AutoHDREnable=0;' }
+            'HKLM:\SYSTEM\CurrentControlSet\Control\Power' = @{ HibernateEnabled = 1; HiberFileType = 2; HiberFileSizePercent = 40 }; $hvciKey = @{ Enabled = 1 }; $discordKey = @{ AppData = $roaming }; $dxKey = @{ DirectXUserGlobalSettings = 'AutoHDREnable=0;' }
             "$($services)Tcpip\Parameters\Interfaces\{N1}" = @{ NameServer = '' }; "$($services)Tcpip6\Parameters\Interfaces\{N1}" = @{ NameServer = '' }
         }
         Running = @{ AppXSVC = 1; DiagTrack = 1; WSearch = 1; Spooler = 1 }; Tasks = @(('Windows\Application Experience', 'Microsoft Compatibility Appraiser', 'Ready'), ('Windows\Application Experience', 'Microsoft Compatibility Appraiser Exp', 'Disabled'), ('Windows\Application Experience', 'Otra', 'Ready'),
@@ -122,7 +126,7 @@ function Run($file, $before) {
 function State($id) { $l = @($out | Where-Object { $_ -like "LEE`t$id`t*" }); if ($l.Count -ne 1) { return 'lineas=' + $l.Count }; $p = $l[0].Split("`t"); $script:raw = $p[3]; $p[2] }
 function Check($what, $ok) { if ($ok) { "bien  $what" } else { $script:failed++; "MAL   $what"; $script:out | ForEach-Object { "        $_" } } }
 function Sorted($x) { if ($x -is [hashtable]) { $o = [ordered]@{}; foreach ($k in $x.Keys | Sort-Object) { $o[$k] = Sorted $x[$k] }; $o } else { , $x } }
-function Shot { [string][Energia.Modo]::Actual + (Sorted $w | ConvertTo-Json -Depth 6 -Compress) }
+function Shot { [IO.File]::ReadAllText($discordFile) + [string][Energia.Modo]::Actual + (Sorted $w | ConvertTo-Json -Depth 6 -Compress) }
 
 New-World; Run 'read'; $all = @($out | Where-Object { $_ -like "LEE`t*" })
 Check "lee los $($all.Count) ajustes de una vez y ninguno está puesto" ($all.Count -eq $scripts.Count -and !($all -notmatch "^LEE`t[a-z.0-9-]+`tno`t"))
@@ -169,6 +173,14 @@ Check 'datos: disco que no contesta, errores y procesador' (@($out -like "DATO`t
 New-World; $env:SystemRoot = [IO.Path]::GetTempPath() + 'smi-' + $PID; $smi = $env:SystemRoot + '\System32\nvidia-smi.exe'; $real = $smi.Replace('\', '/'); $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($real))
 [IO.File]::WriteAllText($real, "#!/bin/sh`necho 'FB Memory Usage'; echo ' Total : 12282 MiB'; echo 'BAR1 Memory Usage'; echo '   Total      : 256 MiB'`n"); chmod +x $real
 Run 'datos'; $a = $out -match 'barra'; $w.Reg[$smi] = @{ X = 1 }; Run 'datos'; Check 'datos: Resizable BAR, solo con gráfica NVIDIA' (!$a -and ($out -contains "DATO`tbarra`t256")); [IO.Directory]::Delete($env:SystemRoot, $true); $env:SystemRoot = ''
+New-World; [IO.File]::WriteAllText($discordFile, "{`n  `"BACKGROUND_COLOR`": `"#202225`"`n}"); Run 'read'; $a = State 'discord.0'; Run 'discord.0.si' ''; $j = [IO.File]::ReadAllText($discordFile) | ConvertFrom-Json
+Check 'Discord: sin el ajuste escrito, lo añade y respeta lo demás' ($a -eq 'no' -and $j.MINIMIZE_TO_TRAY -eq $false -and $j.BACKGROUND_COLOR -eq '#202225')
+[IO.File]::WriteAllText($discordFile, '{}'); Run 'discord.0.si' ''; $a = [IO.File]::ReadAllText($discordFile) -eq '{"MINIMIZE_TO_TRAY": false}'; [IO.File]::WriteAllText($discordFile, 'roto'); Run 'discord.0.si' ''
+Check 'Discord: archivo vacío y archivo roto' ($a -and ($out -match "^FALLO`t") -and [IO.File]::ReadAllText($discordFile) -eq 'roto')
+New-World; $a = Shot; $w.DiscordOpen = $true; Run 'discord.0.si' ''; $w.Remove('DiscordOpen'); Check 'Discord abierto: no toca nada y lo dice' (($out -match "^FALLO`t.*está abierto") -and (Shot) -eq $a)
+New-World; $w.Reg.Remove($discordKey); Run 'read'; Check 'PC sin Discord' ((State 'discord.0') -eq 'na')
+New-World; $w.Nets = @([pscustomobject]@{ Status = 'Up'; NdisPhysicalMedium = 9; ReceiveLinkSpeed = [uint64]72200000 }); Run 'datos'; $a = $out -contains "DATO`twifi`t72200000"; New-World; $w.Nets += [pscustomobject]@{ Status = 'Up'; NdisPhysicalMedium = 9; ReceiveLinkSpeed = [uint64]72200000 }; Run 'datos'
+Check 'datos: Wi-Fi solo si no hay cable, y edad del driver' ($a -and !($out -match "`twifi`t") -and ($out -contains "DATO`tdriver`tNVIDIA GeForce RTX 4070~400"))
 New-World; [Energia.Modo]::Error = 50; Run 'read'; $a = State 'modo-energia.0'; Run 'modo-energia.0.si' ''; Check 'modo de energía que Windows no deja cambiar: lo dice' ($a -eq 'na' -and ($out -match "^FALLO`t.*error 50"))
 New-World; [Energia.Modo]::Actual = '961cc777-2547-4f9d-8174-7d86181b8a7a'; Run 'read'; $null = State 'modo-energia.0'; $b = $raw; Run 'modo-energia.0.si' ''; Run 'modo-energia.0.no' $b; Check 'modo de energía: vuelve al que tenías' ([string][Energia.Modo]::Actual -eq $b -and $b -like '961c*')
 New-World; $w.Eee = @($w.Eee[0]); Run 'read'; Check 'tarjeta de red sin modos ecológicos' ((State 'cable-verde.0') -eq 'na' -and (State 'cable.0') -eq 'no')

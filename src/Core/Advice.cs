@@ -34,6 +34,12 @@ public sealed class Advice
         ["msedgewebview2"] = "el navegador interno de otras apps (WebView2)", ["vmmem"] = "máquinas virtuales", ["vmmemWSL"] = "Linux en Windows (WSL o Docker)",
     };
 
+    /// <summary>Programas que se esconden junto al reloj al cerrarlos, y dónde se quita.</summary>
+    static readonly Dictionary<string, string> ClosesFrom = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ms-teams"] = "Teams, en General", ["EpicGamesLauncher"] = "Epic Games, en su configuración general", ["Spotify"] = "Spotify, en el comportamiento de la ventana",
+    };
+
     static long Number(string text) => long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
     static List<string[]> Parts(IEnumerable<string> facts, int count) => facts.Select(f => f.Split('~')).Where(p => p.Length == count).ToList();
     static string Seconds(double ms) => (ms / 1000).ToString("0.#", CultureInfo.GetCultureInfo("es-ES")) + " s";
@@ -77,6 +83,9 @@ public sealed class Advice
         else if (!facts["bateria"].Any() && cards.FirstOrDefault(c => c.Strong && !c.Screen) is { Name: { } strong } && cards.Any(c => c.Weak && !c.Strong && c.Screen) && !cards.Any(c => c.Strong && c.Screen))
             advice.Add(new Advice("Cambia de sitio el cable del monitor", $"Está enchufado a la placa base y no a tu gráfica ({strong}). Ponlo en las salidas de la gráfica, más abajo por detrás del PC: los juegos pueden ir mucho mejor"));
 
+        else if (Parts(facts["driver"], 2).Where(d => cards.Any(c => c.Strong && c.Name == d[0])).Select(d => Number(d[1])).DefaultIfEmpty().Min() is > 365 and var age)
+            advice.Add(new Advice("Mira si hay driver nuevo de tu gráfica", $"El que tienes es de hace {age / 30} meses. Los nuevos traen mejoras para juegos recientes y arreglan tirones. Bájalo de la web de NVIDIA, AMD o Intel"));
+
         var guards = facts["antivirus"].Where(a => a.Trim().Length > 0 && a.IndexOf("Defender", StringComparison.OrdinalIgnoreCase) < 0).Distinct().ToList();
         if (guards.Count > 1)
             advice.Add(new Advice("Quédate con un solo antivirus", $"Tienes activos {List(guards)}. Cada uno revisa cada archivo que abres, y se estorban. Quita los que sobren en Programas"));
@@ -100,6 +109,10 @@ public sealed class Advice
         if (hungry.Count > 0)
             advice.Add(new Advice("Lo que más RAM usa ahora", $"{List(hungry.Select(u => $"{u.Name} ({Format.Size(u.Bytes)})"))}. Ciérralo cuando no lo uses y, si se abre con el PC, apágalo en Arranque"));
 
+        var hidden = Parts(facts["uso"], 2).Where(u => ClosesFrom.ContainsKey(u[0]) && Number(u[1]) >= 100L << 20).OrderByDescending(u => Number(u[1])).ToList();
+        if (hidden.Count > 0)
+            advice.Add(new Advice("Se quedan abiertos al cerrar su ventana", $"Al pulsar la X se esconden junto al reloj y siguen gastando RAM. Se quita en los ajustes de cada uno: {List(hidden.Select(u => ClosesFrom[u[0]]))}"));
+
         if (facts["disco"].Contains("HDD"))
             advice.Add(new Advice("Pasa Windows a un SSD", "Lo tienes en un disco duro mecánico. Es el cambio que más se nota en todo el PC, por encima de cualquier ajuste"));
         // En un disco mecánico el cifrado no se nota, y los procesadores más nuevos lo hacen por hardware.
@@ -111,7 +124,10 @@ public sealed class Advice
         var slow = modules.FirstOrDefault(m => m[2] > 0 && m[2] < m[1] * 0.95);
         if (slow != null)
             advice.Add(new Advice("Sube la velocidad de tu RAM", $"Va a {slow[2]} y admite {slow[1]}. Se activa en la BIOS con la opción XMP o EXPO. En juegos puede dar desde nada hasta casi un 20 % más de fps"));
-        if (modules.Count == 1 && modules[0][3] is 8 or 12)
+        // Con la RAM soldada no hay nada que añadir.
+        if (modules.Count > 0 && modules.Sum(m => m[0]) <= 8L << 30 && modules.Any(m => m[3] is 8 or 12))
+            advice.Add(new Advice("Pon más RAM", $"Tienes {Format.Size(modules.Sum(m => m[0]))}, y es lo que más limita a este PC. En una prueba con Borderlands 4, los peores momentos pasaron de 15 a 59 fps al subir de 8 a 16 GB" + (modules.Count == 1 ? ". Lo mejor es añadir un módulo igual al que tienes" : "")));
+        else if (modules.Count == 1 && modules[0][3] is 8 or 12)
             advice.Add(new Advice("Pon un segundo módulo de RAM", "Solo tienes uno, y con dos iguales trabajan a la vez. En algunos juegos los tirones bajan mucho; en otros no cambia nada"));
 
         if (facts["barra"].FirstOrDefault() == "256" && !facts["bateria"].Any() && cards.Any(c => Regex.IsMatch(c.Name, @"RTX [3-9]0\d0")))
@@ -119,6 +135,9 @@ public sealed class Advice
 
         if (facts["cable"].Any(c => c == "100000000"))
             advice.Add(new Advice("Revisa el cable de red", "Tu conexión por cable va a 100 Mbps cuando casi todas llegan a 1.000. Suele ser un cable viejo o dañado, o la boca del router"));
+
+        if (Number(facts["wifi"].FirstOrDefault() ?? "") is > 0 and <= 100_000_000 and var wifi)
+            advice.Add(new Advice("Tu Wi-Fi va lento", $"Ahora mismo conecta a {wifi / 1_000_000} Mbps, lo normal con mala señal o en la red de 2,4 GHz. Prueba la de 5 GHz de tu router, acércate o usa un cable: también bajan los cortes al jugar"));
 
         if (facts["nvidia"].Any())
             advice.Add(new Advice("Apaga los filtros de NVIDIA App", "En algunos juegos han llegado a quitar entre un 10 y un 15 % de fps. Están en Ajustes > Funciones > Superposición > Filtros de juego y modo Foto"));

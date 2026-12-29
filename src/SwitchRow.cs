@@ -67,7 +67,7 @@ public sealed class SwitchRow : INotifyPropertyChanged
 
     public void Finish(SwitchResult result, bool on)
     {
-        if (result.Outcome == Core.Outcome.Done && !Item.Once) Item.On = on;
+        if (result.Outcome == Core.Outcome.Done && !Item.Once) (Item.On, Item.Lost) = (on, false);
         _checked = Item.On; // si no se pudo, vuelve a como está de verdad
         Set(result.Message, 100, false, result.Outcome switch { Core.Outcome.Done => "On", Core.Outcome.Skipped => "Ink", _ => "OffText" }, true);
     }

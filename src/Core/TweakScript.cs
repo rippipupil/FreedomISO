@@ -49,6 +49,7 @@ public static class TweakScript
         try { Get-CimInstance -Namespace root\SecurityCenter2 -ClassName AntiVirusProduct | Where-Object { $_.productState -band 0x1000 } | ForEach-Object { Dato 'antivirus' $_.displayName } } catch { }
         try { if (@(Get-CimInstance -ClassName Win32_Battery).Count) { Dato 'bateria' 1 } } catch { }
         try { Get-CimInstance -ClassName Win32_VideoController | ForEach-Object { Dato 'grafica' ([string]$_.Name + '~' + [int]$_.CurrentHorizontalResolution + '~' + [string]$_.InfFilename) } } catch { }
+        try { Get-CimInstance -ClassName Win32_VideoController | Where-Object { $_.DriverDate } | ForEach-Object { Dato 'driver' ([string]$_.Name + '~' + [int][Math]::Floor(((Get-Date) - $_.DriverDate).TotalDays)) } } catch { }
         try { Get-CimInstance -ClassName Win32_PerfRawData_PerfProc_Process | Group-Object { $_.Name -replace '#\d+$', '' } | ForEach-Object { Dato 'uso' ($_.Name + '~' + ($_.Group | Measure-Object WorkingSetPrivate -Sum).Sum) } } catch { }
         try { Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 101, 103; StartTime = (Get-Date).AddDays(-30) } -MaxEvents 100 | ForEach-Object {
             $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }
@@ -66,6 +67,7 @@ public static class TweakScript
         try { Get-Partition -DriveLetter $env:SystemDrive[0] | Get-Disk | Get-PhysicalDisk | ForEach-Object { Dato 'disco' $_.MediaType } } catch { }
         try { $c = Get-BitLockerVolume -MountPoint $env:SystemDrive; Dato 'cifrado' ([string]$c.VolumeStatus + '~' + [string]$c.EncryptionMethod) } catch { }
         try { Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -eq 14 } | ForEach-Object { Dato 'cable' $_.ReceiveLinkSpeed } } catch { }
+        try { $r = @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' }); if (!@($r | Where-Object { $_.NdisPhysicalMedium -eq 14 }).Count) { $r | Where-Object { $_.NdisPhysicalMedium -eq 9 } | ForEach-Object { Dato 'wifi' $_.ReceiveLinkSpeed } } } catch { }
         try { if (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.DisplayName -like 'NVIDIA App*' }) { Dato 'nvidia' 1 } } catch { }
         try { Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 100 } -MaxEvents 60 | ForEach-Object {
             $total = (([xml]$_.ToXml()).Event.EventData.Data | Where-Object { $_.Name -eq 'BootTime' }).'#text'
@@ -167,6 +169,26 @@ public static class TweakScript
             if ($null -eq $v) { 'na'; 'Tu antivirus de Windows no tiene este ajuste'; return }
             if ($v) { 'si' } else { 'no' }
             [string]$v
+        }
+
+        $cierra = [char]34 + 'MINIMIZE_TO_TRAY' + [char]34
+        function Discord-Archivo {
+            $c = (Get-ItemProperty ('Registry::HKEY_USERS\' + $user + '\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders') -ErrorAction SilentlyContinue).AppData
+            if ($c) { $a = [IO.Path]::Combine($c, 'discord', 'settings.json'); if ([IO.File]::Exists($a)) { $a } }
+        }
+        function Discord {
+            $a = Discord-Archivo; if (!$a) { 'na'; 'No usas Discord'; return }
+            $v = if ([IO.File]::ReadAllText($a) -match ($cierra + '\s*:\s*(true|false)')) { $Matches[1] } else { 'true' } # así viene de fábrica
+            if ($v -eq 'false') { 'si' } else { 'no' }; $v
+        }
+        function Discord-Pon($v) {
+            if (Get-Process -Name Discord -ErrorAction SilentlyContinue) { throw 'Discord está abierto. Ciérralo con clic derecho en su icono, junto al reloj, y repite' }
+            $a = Discord-Archivo; $t = [IO.File]::ReadAllText($a); $nuevo = $cierra + ': ' + $v
+            if ($t -match ($cierra + '\s*:\s*(true|false)')) { $t = $t -replace ($cierra + '\s*:\s*(true|false)'), $nuevo }
+            elseif ($t -match '^\s*\{\s*\}\s*$') { $t = '{' + $nuevo + '}' }
+            elseif ($t -match '^\s*\{') { $t = $t -replace '^\s*\{', ('{' + $nuevo + ',') }
+            else { throw 'no se entiende el archivo de ajustes de Discord' }
+            [IO.File]::WriteAllText($a, $t)
         }
 
         $dx = 'Registry::HKEY_USERS\' + $user + '\Software\Microsoft\DirectX\UserGpuPreferences'

@@ -38,6 +38,9 @@ static class Services
         return key?.GetValue("Start") is 2;
     }
 
+    /// <summary>Si FreedomISO lo pasó a manual y nadie lo ha encendido desde aquí.</summary>
+    public static bool Changed(string name) => Values.Before(Backup, name) != null;
+
     static int Delayed(string name)
     {
         using var key = Registry.LocalMachine.OpenSubKey(Root + name);

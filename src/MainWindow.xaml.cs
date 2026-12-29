@@ -92,12 +92,32 @@ public partial class MainWindow
                 problems.Add((source.Kind == AppKind.Store ? "No se pudieron leer las apps de Windows: " : "No se pudieron leer los programas: ") + e.Message);
             }
         }
+        TellReturned(rows);
         foreach (var row in rows.OrderBy(r => r.App.Name, StringComparer.Create(CultureInfo.GetCultureInfo("es-ES"), true))) _rows.Add(row);
 
         _loading = false;
         ProblemText.Text = string.Join("\n", problems);
         Problem.Visibility = ReportButton.Visibility = problems.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Refresh();
+    }
+
+    const string Returned = "quitadas";
+
+    /// <summary>Las apps de Windows que se quitaron aquí y han vuelto con una actualización. Se dice una vez.</summary>
+    void TellReturned(List<AppRow> rows)
+    {
+        if (!_sources.Values.OfType<StoreApps>().Any()) return; // demostración
+        try
+        {
+            var back = rows.Select(r => r.App).Where(a => a.Family.Length > 0 && Values.Before(Returned, a.Family) != null).ToList();
+            foreach (var app in back)
+            {
+                if (app.Verdict != Verdict.Careful) app.Note = $"La quitaste el {Values.Before(Returned, app.Family)} y ha vuelto";
+                Values.Forget(Returned, app.Family);
+            }
+            if (back.Count > 0) _summary = (back.Count == 1 ? "Ha vuelto una app que quitaste: " : "Han vuelto apps que quitaste: ") + string.Join(", ", back.Select(a => a.Name));
+        }
+        catch (Exception e) { RunLog.Add($"Apps que vuelven: {e.GetType().Name} {e.Message}"); }
     }
 
     /// <summary>Medir carpetas es lento: la lista se enseña antes y los tamaños van llegando.</summary>
@@ -336,6 +356,9 @@ public partial class MainWindow
             row.Finish(result);
             if (result.Removed) removed++; else failed++;
             RunLog.Add("  Resultado: " + result.Message);
+            if (!result.Removed || row.App.Family.Length == 0 || _sources[AppKind.Store] is not StoreApps) continue;
+            try { Values.Remember(Returned, row.App.Family, DateTime.Now.ToString("d/M/yyyy", CultureInfo.InvariantCulture)); }
+            catch (Exception error) { RunLog.Add("  No se pudo apuntar: " + error.Message); }
         }
 
         await Task.Delay(900); // que dé tiempo a ver la última barra llena

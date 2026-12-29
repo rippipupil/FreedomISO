@@ -13,9 +13,14 @@ sealed class DemoSwitches : ISwitchSource
     string[] _facts = { };
     DemoSwitches(IEnumerable<SwitchItem> items) => _items = items.ToList();
 
-    public static DemoSwitches Tweaks() => new(TweakCatalog.All.Select(t => Windows.Tweaks.ToItem(t, t.Id == "subir", t.Id == "cable" ? "Tu tarjeta de red no tiene este ajuste" : "")))
+    public static DemoSwitches Tweaks() => new(TweakCatalog.All.Select(t =>
+    {
+        var item = Windows.Tweaks.ToItem(t, t.Id == "subir", t.Id == "cable" ? "Tu tarjeta de red no tiene este ajuste" : "");
+        item.Lost = t.Id is "widgets" or "telemetria";
+        return item;
+    }))
         { _facts = new[] { "DATO\tversion\t26200", "DATO\tram\t17179869184~6000~4800~8", "DATO\tnvidia\t1", "DATO\tdias\t12",
-            "DATO\tlento\tEjemplo Updater~3200~X", "DATO\tlento\tEjemplo Updater~3200~X", "DATO\tuso\tchrome~3221225472", "DATO\tuso\tDiscord~734003200" } };
+            "DATO\tlento\tEjemplo Updater~3200~X", "DATO\tlento\tEjemplo Updater~3200~X", "DATO\tuso\tchrome~3221225472", "DATO\tuso\tDiscord~734003200", "DATO\tuso\tms-teams~314572800" } };
 
     public static DemoSwitches Startup() => new(new[] { "Discord", "Microsoft OneDrive", "Microsoft Teams", "Realtek HD Audio Universal Service", "Spotify", "Steam", "Windows Security notification icon (SecurityHealth)", "Logitech G HUB" }
         .Select(n => StartupApps.Item(n, n, new AppItem { Name = n }, true, StartupApproval.Judge(n)))

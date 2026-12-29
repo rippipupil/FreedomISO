@@ -145,6 +145,13 @@ public static class TweakCatalog
         },
         new Tweak
         {
+            Id = "discord", Group = Ram, Impact = Much,
+            Name = "Discord que se cierra de verdad", Detail = "Al pulsar la X, Discord se cierra en vez de esconderse junto al reloj con toda su memoria.",
+            Cost = "Con la ventana cerrada no te llegan mensajes ni llamadas",
+            Scripts = new[] { new ScriptSetting("Discord", "Discord-Pon false", "Discord-Pon $(if ($antes) { $antes } else { 'true' })") },
+        },
+        new Tweak
+        {
             Id = "brave", Group = Ram, Impact = Depends, Level = Level.Careful,
             Name = "Brave ligero", Detail = "Si usas Brave: sin cartera, VPN, noticias, premios ni IA. Se cierra del todo y duerme pestañas.",
             Cost = "Pierdes esas funciones. Si tienes dinero en la cartera de Brave, sácalo o no lo pongas",

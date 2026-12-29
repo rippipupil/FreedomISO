@@ -28,7 +28,13 @@ sealed class Tweaks : ISwitchSource
         try { _screens = Screens.Read(); }
         catch (Exception e) { RunLog.Add($"Pantallas: {e.GetType().Name} {e.Message}"); }
         Notice = Retire();
-        return TweakCatalog.All.Select(t => ToItem(t, IsOn(t), WhyBlocked(t))).ToList();
+        return TweakCatalog.All.Select(t =>
+        {
+            var item = ToItem(t, IsOn(t), WhyBlocked(t));
+            item.Lost = !item.On && !t.Once && item.Blocked.Length == 0 && t.Id != TweakCatalog.Screen && Values.HasBackup(t.Id); // los Hz cambian solos al cambiar de monitor
+            if (item.Lost) RunLog.Add("Ya no está puesto: " + t.Id);
+            return item;
+        }).ToList();
     }
 
     /// <summary>Deshace el ajuste que puede romper las capturas de pantalla, si lo puso una versión anterior.</summary>

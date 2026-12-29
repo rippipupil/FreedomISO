@@ -97,7 +97,7 @@ sealed class StartupApps : ISwitchSource
     void FromServices(List<SwitchItem> items)
     {
         foreach (var (name, title, file, on) in Services.Read())
-            AddBackground(items, ServiceId + name, name, title, file, on, () => BackgroundRules.Foot("Servicio", Services.Memory(name)));
+            AddBackground(items, ServiceId + name, name, title, file, on, () => BackgroundRules.Foot("Servicio", Services.Memory(name)), on && Services.Changed(name));
     }
 
     void FromTasks(List<SwitchItem> items)
@@ -106,11 +106,13 @@ sealed class StartupApps : ISwitchSource
             AddBackground(items, TaskId + path, path, Describe(file) ?? Path.GetFileName(path), file, on, () => "Tarea");
     }
 
-    static void AddBackground(List<SwitchItem> items, string id, string name, string title, string file, bool on, Func<string> foot)
+    static void AddBackground(List<SwitchItem> items, string id, string name, string title, string file, bool on, Func<string> foot, bool lost = false)
     {
         var company = Company(file);
         if (!BackgroundRules.Offer(name, title, file, company, Environment.GetFolderPath(Environment.SpecialFolder.Windows))) return;
-        items.Add(Item(id, title, new AppItem { Name = title, Icon = file + ",0" }, on, BackgroundRules.Judge(name, title, file, company), foot()));
+        var item = Item(id, title, new AppItem { Name = title, Icon = file + ",0" }, on, BackgroundRules.Judge(name, title, file, company), foot());
+        item.Lost = lost;
+        items.Add(item);
     }
 
     internal static SwitchItem Item(string id, string name, AppItem app, bool on, (Verdict Verdict, string Note) known, string foot = "Programa") => new()

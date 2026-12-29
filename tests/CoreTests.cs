@@ -381,7 +381,7 @@ public class AdviceTests
     [Theory]
     [InlineData("version 26200", "26H2")]
     [InlineData("disco HDD", "SSD")]
-    [InlineData("ram 8589934592~3200~3200~12", "segundo módulo")]
+    [InlineData("ram 17179869184~3200~3200~12", "segundo módulo")]
     [InlineData("cable 100000000", "cable")]
     [InlineData("nvidia 1", "NVIDIA")]
     [InlineData("cifrado FullyEncrypted~XtsAes128", "cifrado")]
@@ -393,7 +393,7 @@ public class AdviceTests
     [Fact]
     public void Slow_memory_says_both_speeds()
     {
-        var advice = Assert.Single(Advice.From(new[] { "DATO\tram\t1~6000~4800~8", "DATO\tram\t1~6000~4800~8" }));
+        var advice = Assert.Single(Advice.From(new[] { "DATO\tram\t17179869184~6000~4800~8", "DATO\tram\t17179869184~6000~4800~8" }));
         Assert.Contains("Va a 4800 y admite 6000", advice.Detail);
     }
 
@@ -582,6 +582,37 @@ public class BackgroundTests
         Assert.False(Says("dando errores", "fallo\t20261201~19", "fallo\t20261201~47"));
         Assert.True(Says("dando errores", "fallo\t20261201~19", "fallo\t20261202~19"));
         Assert.True(Says("dando errores", "fallo\t20261201~18"));
+    }
+
+    [Fact]
+    public void Old_graphics_driver()
+    {
+        const string card = "grafica\tNVIDIA GeForce RTX 4070~2560~oem7.inf", weak = "grafica\tIntel(R) UHD Graphics 770~1920~oem9.inf";
+        Assert.True(Says("driver nuevo", card, "driver\tNVIDIA GeForce RTX 4070~400"));
+        Assert.False(Says("driver nuevo", card, "driver\tNVIDIA GeForce RTX 4070~300"));
+        Assert.False(Says("driver nuevo", card));
+        Assert.False(Says("driver nuevo", weak, "driver\tIntel(R) UHD Graphics 770~900"));
+    }
+
+    [Fact]
+    public void Little_memory()
+    {
+        Assert.True(Says("Pon más RAM", "ram\t8589934592~3200~3200~8"));
+        Assert.False(Says("segundo módulo", "ram\t8589934592~3200~3200~8"));
+        Assert.True(Says("Pon más RAM", "ram\t4294967296~3200~3200~12", "ram\t4294967296~3200~3200~12"));
+        Assert.False(Says("Pon más RAM", "ram\t8589934592~6400~6400~0")); // soldada
+        Assert.False(Says("Pon más RAM", "ram\t17179869184~3200~3200~8"));
+        Assert.True(Says("segundo módulo", "ram\t17179869184~3200~3200~8"));
+    }
+
+    [Fact]
+    public void Slow_wifi_and_programs_that_hide()
+    {
+        Assert.True(Says("Wi-Fi", "wifi\t72200000"));
+        Assert.False(Says("Wi-Fi", "wifi\t433300000"));
+        Assert.False(Says("Wi-Fi"));
+        Assert.True(Says("al cerrar su ventana", "uso\tms-teams~314572800"));
+        Assert.False(Says("al cerrar su ventana", "uso\tms-teams~1048576", "uso\tchrome~3221225472"));
     }
 
     [Theory]
