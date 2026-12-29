@@ -27,9 +27,14 @@ public sealed class SwitchRow : INotifyPropertyChanged
     public bool HasLook => Look != null;
     public bool HasNoLook => Look == null;
     public bool HasBadge => Item.Badge.Length > 0;
-    public Brush BadgeInk => Theme(Item.Level == Level.Safe ? "Ink" : Item.Level == Level.Extreme ? "OffText" : "Warn");
+    /// <summary>Por qué se ha elegido para este PC, tras analizarlo. Vacío: se enseña la explicación normal.</summary>
+    public string Why { get; private set; } = "";
+    public string Text => Why.Length > 0 ? Why : Item.Detail;
+    public void Explain(string why) { Why = why; Changed(); }
+
+    public Brush BadgeInk => Theme(Item.Level == Level.Safe ? (HasLook ? "Ink" : "Muted") : Item.Level == Level.Extreme ? "OffText" : "Warn");
     public double Opacity => Item.Blocked.Length > 0 ? 0.55 : 1;
-    public string Tip => Item.Detail + (Item.Cost.Length > 0 ? "\n\nA cambio: " + Item.Cost + "." : "") + (HasOutcome ? "\n\n" + Outcome : "");
+    public string Tip => Item.Detail + (Why.Length > 0 ? "\n\nEn tu PC: " + Why : "") + (Item.Cost.Length > 0 ? "\n\nA cambio: " + Item.Cost + "." : "") + (HasOutcome ? "\n\n" + Outcome : "");
 
     public bool Checked
     {
@@ -48,6 +53,9 @@ public sealed class SwitchRow : INotifyPropertyChanged
     public string Mark => Pending ? "Cambia" : "Igual";
     public bool CanChange => !_busy && Item.Blocked.Length == 0;
 
+    /// <summary>Se puede usar en este PC, aunque ahora esté ocupado.</summary>
+    public bool CanStart => Item.Blocked.Length == 0;
+
     public string Outcome => _outcome;
     public bool HasOutcome => _outcome.Length > 0;
     public bool ShowDetail => !HasOutcome;
@@ -57,7 +65,7 @@ public sealed class SwitchRow : INotifyPropertyChanged
     public int Percent => _percent;
     public bool Unknown { get; private set; }
     public Brush BarInk => Theme(_ink == "OffText" ? "Off" : _ink == "On" ? "On" : "Ink");
-    public string Spoken => string.Join(". ", new[] { Item.Name, Item.Badge, Item.Detail, Item.Cost, Outcome, Pending ? "Cambio sin aplicar" : "" }.Where(t => t.Length > 0));
+    public string Spoken => string.Join(". ", new[] { Item.Name, Item.Badge, Text, Item.Cost, Outcome, Pending ? "Cambio sin aplicar" : "" }.Where(t => t.Length > 0));
 
     public void SetBusy(bool busy) { _busy = busy; Changed(); }
     public void Wait() => Set("En espera", 0, false, "Ink", true);

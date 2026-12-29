@@ -2,7 +2,7 @@
 
 **Descargar:** [FreedomISO.zip](https://raw.githubusercontent.com/rippipupil/FreedomISO/main/descargas/FreedomISO.zip). Saca el `.exe` a una carpeta y ábrelo desde ahí.
 
-Para Windows 11 (Home y Pro). Quita programas, decide qué arranca con el PC y pone ajustes de rendimiento, todo con interruptores.
+Para Windows 11 (Home y Pro). Quita programas, decide qué arranca con el PC, pone ajustes de rendimiento y analiza tu PC para elegir los que le convienen.
 
 - `FreedomISO.exe` abre la app. No se instala ni necesita nada más. Pide permiso de administrador.
 - `FreedomISO.exe --demo` usa datos inventados: sirve para probarla sin tocar el PC.
@@ -26,7 +26,7 @@ Enciende y apaga lo que se abre con Windows. No borra nada.
 
 ## Optimizar
 
-Son 115 ajustes en 9 sectores: RAM, segundo plano, CPU y juegos, ratón y teclado, escritorio, arranque y apagado, red, disco y privacidad. Están en `src/Core/TweakCatalog.cs`. Cada tarjeta dice cuánto se nota; los que no dan velocidad (casi todos los de privacidad) también lo dicen.
+Son 115 ajustes en 9 sectores: RAM, segundo plano, CPU y juegos, ratón y teclado, escritorio, arranque y apagado, red, disco y privacidad. Están en `src/Core/TweakCatalog.cs`. Cada tarjeta dice cuánto se nota; los que no dan velocidad (casi todos los de privacidad) también lo dicen. Abajo pone su riesgo: mínimo, bajo, medio o alto.
 
 Antes de cambiar algo, el valor anterior se guarda en `HKLM\SOFTWARE\FreedomISO`; al apagar el interruptor se devuelve tal cual. Si un ajuste falla a medias, se deshace solo. Antes del primer cambio se intenta crear un punto de restauración.
 
@@ -36,11 +36,30 @@ No tienen vuelta atrás: los que ponen «Se hace una vez», las capturas que Rec
 
 **Recuperar** sale abajo cuando algo que cambiaste aquí ya no está como lo dejaste: una actualización de Windows u otro programa lo ha deshecho. Lo marca todo para volver a ponerlo; tú pulsas Aplicar. También funciona con los servicios de Arranque.
 
-**Elegir para** marca de golpe los ajustes de un perfil (Cualquier PC, Juegos, Trabajo o Portátil). Solo marca: no aplica ni apaga nada, y nunca elige los de «Cuidado» o «Extremo». Están en `src/Core/Profile.cs`.
+**Elegir para** marca de golpe los ajustes de un perfil (Cualquier PC, Juegos, Trabajo o Portátil). Solo marca: no aplica ni apaga nada, y nunca elige los de riesgo medio o alto. Están en `src/Core/Profile.cs`.
 
 **Comparar** enseña el antes y el después: el tiempo de arranque que apunta el propio Windows (suceso 100 de Diagnostics-Performance, el valor central de los últimos 5 de cada lado), la RAM y los procesos. «Empezar de cero» guarda un punto de partida nuevo, para probar un ajuste suelto.
 
 **Consejos** (el botón junto a la RAM): lo que la app ve en tu PC pero no puede cambiar: un disco que falla o está lleno, el cable del monitor en la placa base, la gráfica sin su driver, varios antivirus a la vez, errores del procesador o la RAM, una BIOS de Intel sin su arreglo, Resizable BAR apagado, poca RAM, un driver de gráfica viejo, un Wi-Fi lento, los programas que siguen abiertos al cerrarlos, los que retrasan el arranque o los que más RAM usan ahora, entre otros. No envía nada. Las reglas están en `src/Core/Advice.cs`.
+
+## Analizar
+
+Mira qué PC es, lo pone a prueba y prepara un plan a medida. **Analizar no cambia nada:** el plan sale en Optimizar, en «Tu plan», y lo aplicas tú.
+
+- **Piezas:** portátil o sobremesa, procesador, gráfica, RAM, disco de Windows, pantallas y desgaste de la batería. No lee números de serie.
+- **Pruebas:** procesador y RAM en reposo, un núcleo, todos los núcleos durante 30 segundos para ver si se frena, velocidad y respuesta de la RAM, disco (un archivo de hasta 1 GB que se borra solo), ping hasta el router, ping a internet, velocidad y cuánto sube el ping con la conexión ocupada. La gráfica se identifica, pero no se pone a prueba.
+- **Los puntos** solo sirven para comparar tu PC consigo mismo: al repetir el análisis, cada tarjeta dice cómo salió la vez anterior.
+- **Internet:** usa la prueba pública de Cloudflare (`speed.cloudflare.com`) y `1.1.1.1`. Gasta como mucho unos 330 MB, y se puede apagar. En conexiones con los datos contados empieza apagada. Solo se mandan datos al azar.
+- **El plan** depende de las piezas, de lo medido y de para qué usas el PC. Cada tarjeta dice el motivo. También explica lo que no ha elegido.
+
+Las reglas están en `src/Core/Plan.cs` y `src/Core/Diagnosis.cs`.
+
+| Riesgo | Qué significa | En el plan |
+|---|---|---|
+| Mínimo | No pierdes nada | Sale marcado |
+| Bajo | Pierdes una comodidad, y la tarjeta dice cuál | Sale marcado |
+| Medio | Algo que uses puede dejar de funcionar | Se propone sin marcar |
+| Alto | Menos seguridad o estabilidad | No se propone |
 
 ### Trucos famosos que NO están, y por qué
 

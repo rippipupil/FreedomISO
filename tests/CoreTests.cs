@@ -365,6 +365,7 @@ public class TweakTests
                     File.WriteAllText(Path.Combine(folder, $"{t.Id}.{i}.{(on ? "si" : "no")}.ps1"), TweakScript.Change(t, i, on, "ANTES", Sid));
         foreach (var t in TweakCatalog.All.Where(t => t.Clean.Length > 0)) File.WriteAllText(Path.Combine(folder, t.Id + ".ps1"), TweakScript.Clean(t));
         File.WriteAllText(Path.Combine(folder, "datos.ps1"), TweakScript.Facts);
+        File.WriteAllText(Path.Combine(folder, "piezas.ps1"), TweakScript.Parts);
         File.WriteAllText(Path.Combine(folder, "punto.ps1"), TweakScript.RestorePoint);
         File.WriteAllText(Path.Combine(folder, "descargas.ps1"), TweakScript.CleanDownloads);
     }

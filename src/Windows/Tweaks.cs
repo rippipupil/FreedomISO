@@ -69,7 +69,7 @@ sealed class Tweaks : ISwitchSource
     internal static SwitchItem ToItem(Tweak tweak, bool on, string blocked) => new()
     {
         Id = tweak.Id, Name = tweak.Name, Detail = tweak.Detail, Cost = tweak.Cost, Group = tweak.Group, Level = tweak.Level,
-        Foot = tweak.Once ? "Se hace una vez" : tweak.Impact, Badge = tweak.Level switch { Level.Careful => "Cuidado", Level.Extreme => "Extremo", _ => "" },
+        Foot = tweak.Once ? "Se hace una vez" : tweak.Impact, Badge = Risk.Of(tweak.Level, tweak.Cost),
         Recommended = tweak.Recommended, Restart = tweak.Restart, Once = tweak.Once, On = on, Blocked = blocked, MustConfirm = tweak.Id == TweakCatalog.Screen,
     };
 

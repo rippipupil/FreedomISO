@@ -1,5 +1,5 @@
-0.12.0
-80770bffa6ebc801152f62d0ce31dc4b0b028865a7ba9b20a2029974f05a5fa3
-Botón Recuperar: vuelve a poner lo que Windows haya deshecho
-Discord que se cierra de verdad al pulsar la X
-Consejos nuevos: poca RAM, driver viejo, Wi-Fi lento y programas que se quedan abiertos
+0.13.0
+f80c4e8b11b036ea52ddce1a389d1d316eda378bce103309af04a8ceff6c7b46
+Pestaña Analizar: mira tus piezas y prueba procesador, RAM, disco, Wi-Fi e internet
+Tu plan: los ajustes elegidos para tu PC, con el motivo de cada uno
+Cada cambio dice su riesgo: mínimo, bajo, medio o alto

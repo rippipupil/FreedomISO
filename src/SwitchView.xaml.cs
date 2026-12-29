@@ -32,6 +32,13 @@ public partial class SwitchView
 
     public SwitchView() => InitializeComponent();
 
+    readonly TaskCompletionSource<bool> _ready = new();
+    /// <summary>Acaba cuando ya se sabe cómo está cada interruptor.</summary>
+    public Task Ready => _ready.Task;
+
+    /// <summary>Los ajustes del último análisis que faltaban por poner.</summary>
+    HashSet<string> _plan = new();
+
     MainWindow Main => (MainWindow)Window.GetWindow(this)!;
 
     /// <param name="tuning">La pestaña Optimizar: enseña la RAM, ofrece los recomendados y pide confirmación.</param>
@@ -41,18 +48,7 @@ public partial class SwitchView
         if (!tuning) List.GroupStyle.Clear(); // sin sectores, su panel pondría las tarjetas en una sola columna
         _view = CollectionViewSource.GetDefaultView(_rows);
         _view.Filter = row => _filters.First(f => f.Button.IsChecked == true).Match(((SwitchRow)row).Item);
-        foreach (var (label, match) in filters)
-        {
-            var button = new RadioButton { Style = (Style)FindResource("Filter"), GroupName = Name, Content = label, IsChecked = _filters.Count == 0 };
-            _filters.Add((button, label, match));
-            button.Checked += (_, _) =>
-            {
-                _view.Refresh();
-                Refresh();
-                if (VisualTreeHelper.GetChildrenCount(List) > 0) (VisualTreeHelper.GetChild(List, 0) as ScrollViewer)?.ScrollToTop();
-            };
-            Filters.Children.Add(button);
-        }
+        foreach (var (label, match) in filters) AddFilter(label, match);
         List.ItemsSource = _view;
         Refresh();
         if (!tuning) return;
@@ -66,6 +62,47 @@ public partial class SwitchView
         }
         _clock.Tick += (_, _) => VitalsText.Text = Vitals.Text();
         IsVisibleChanged += (_, _) => { _clock.IsEnabled = IsVisible; if (IsVisible) VitalsText.Text = Vitals.Text(); };
+    }
+
+    RadioButton AddFilter(string label, Func<SwitchItem, bool> match)
+    {
+        var button = new RadioButton { Style = (Style)FindResource("Filter"), GroupName = Name, Content = label, IsChecked = _filters.Count == 0 };
+        _filters.Add((button, label, match));
+        button.Checked += (_, _) =>
+        {
+            _view.Refresh();
+            Refresh();
+            if (VisualTreeHelper.GetChildrenCount(List) > 0) (VisualTreeHelper.GetChild(List, 0) as ScrollViewer)?.ScrollToTop();
+        };
+        Filters.Children.Add(button);
+        return button;
+    }
+
+    const string PlanLabel = "Tu plan";
+
+    /// <summary>Marca lo elegido para este PC y lo enseña junto, con su motivo. No aplica nada.</summary>
+    /// <returns>Cuántos estaban ya puestos, y los que faltan.</returns>
+    internal (int Ready, List<(SwitchItem Item, bool Marked)> Chosen) ShowPlan(IReadOnlyList<Pick> picks)
+    {
+        foreach (var row in _picked.Where(r => r.Pending)) row.Checked = row.Item.On;
+        foreach (var row in _rows.Where(r => r.Why.Length > 0)) row.Explain("");
+        var found = picks.Select(p => (Pick: p, Row: _rows.FirstOrDefault(r => r.Item.Id == p.Id))).Where(p => p.Row != null).Select(p => (p.Pick, Row: p.Row!)).ToList();
+        var missing = found.Where(p => !p.Row.Item.On && p.Row.CanStart).ToList();
+        foreach (var (pick, row) in missing) row.Explain(pick.Why);
+        _picked = missing.Where(p => p.Pick.Marked && !p.Row.Checked).Select(p => p.Row).ToList();
+        foreach (var row in _picked) row.Checked = true;
+        _plan = new HashSet<string>(missing.Select(p => p.Row.Item.Id));
+        var button = _filters.FirstOrDefault(f => f.Label == PlanLabel).Button;
+        if (button == null)
+        {
+            button = AddFilter(PlanLabel, i => _plan.Contains(i.Id));
+            Filters.Children.Remove(button);
+            Filters.Children.Insert(0, button);
+        }
+        if (button.IsChecked == true) _view.Refresh();
+        else button.IsChecked = true;
+        Refresh();
+        return (found.Count(p => p.Row.Item.On), missing.Select(p => (p.Row.Item, p.Pick.Marked)).ToList());
     }
 
     public async Task LoadAsync()
@@ -86,6 +123,7 @@ public partial class SwitchView
             ReportButton.Visibility = Visibility.Visible;
         }
         _loading = false;
+        _ready.TrySetResult(true);
         var lost = Lost().Count;
         if (lost > 0) _summary = lost == 1 ? "1 cambio que hiciste se ha deshecho solo" : lost + " cambios que hiciste se han deshecho solos";
         Refresh();
@@ -172,7 +210,7 @@ public partial class SwitchView
     {
         var chosen = Pending();
         if (_tuning && !await Main.AskAsync($"¿Aplicar {Changes(chosen.Count)}?",
-                chosen.Select(r => ((r.Checked ? "" : "Deshacer: ") + r.Item.Name, r.Checked && r.Item.Cost.Length > 0 ? "A cambio: " + r.Item.Cost + "." : "", r.Item.Level != Level.Safe)),
+                chosen.Select(r => ((r.Checked ? "" : "Deshacer: ") + r.Item.Name, r.Checked ? Risk.Explain(r.Item) : "", r.Item.Level != Level.Safe)),
                 "", "Antes de empezar se intenta crear un punto de restauración. FreedomISO guarda cómo estaba cada ajuste para poder deshacerlo." + (chosen.Any(r => r.Item.Once) ? " Las limpiezas no se pueden deshacer." : ""), "Aplicar " + Changes(chosen.Count), "ApplyButton")) return;
         await ApplyAsync(chosen);
     }

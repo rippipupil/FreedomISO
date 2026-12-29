@@ -56,6 +56,7 @@ public partial class MainWindow
         ISwitchSource tweaks = demo ? DemoSwitches.Tweaks() : new Tweaks();
         Tuning.Setup(tweaks, new[] { ("Todos", (Func<SwitchItem, bool>)(_ => true)) }.Concat(TweakCatalog.Groups.Select(g => (g, (Func<SwitchItem, bool>)(i => i.Group == g)))),
             "Mirando cómo está tu PC…", "", tuning: true);
+        Analyze.Setup(demo ? new DemoExaminer() : new Examiner(), Tuning);
         SourceInitialized += (_, _) => TitleBar.MakeBlack(this);
         VersionText.Text = "Versión " + Updater.Mine.ToString(3);
         if (demo) VersionLink.IsEnabled = false;
@@ -65,6 +66,7 @@ public partial class MainWindow
             if (!demo) _ = CheckVersionAsync(false);
             var tuning = Tuning.LoadAsync();
             await LoadAsync();
+            Analyze.Suggest(_rows.Any(r => GameStores.IsMatch(r.App.Name)));
             await Startup.LoadAsync(); // después: usa los nombres e iconos de las apps
             await tuning;
             _ = Tuning.TellNoticeAsync();
@@ -244,16 +246,22 @@ public partial class MainWindow
 
     void OnSection(object sender, RoutedEventArgs e)
     {
-        if (Tuning == null) return; // salta durante InitializeComponent
+        if (Analyze == null) return; // salta durante InitializeComponent
         void Show(UIElement view, bool visible) => view.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         Show(Programs, ProgramsTab.IsChecked == true);
         Show(SearchBox, ProgramsTab.IsChecked == true);
         Show(Startup, StartupTab.IsChecked == true);
         Show(Tuning, TweaksTab.IsChecked == true);
+        Show(Analyze, AnalyzeTab.IsChecked == true);
         Hint.Text = StartupTab.IsChecked == true ? "Apaga lo que no necesites nada más encender el PC. No se desinstala nada."
             : TweaksTab.IsChecked == true ? "Enciende lo que quieras mejorar y pulsa Aplicar. Para deshacerlo, apágalo y aplica otra vez."
+            : AnalyzeTab.IsChecked == true ? "Pon a prueba tu PC y deja que elija lo que le conviene."
             : "Apaga lo que no quieras en tu PC.";
     }
+
+    static readonly System.Text.RegularExpressions.Regex GameStores = new(@"^(Steam|Epic Games Launcher|Battle\.net|EA app|Ubisoft Connect|GOG GALAXY|Riot Client|VALORANT|League of Legends|Roblox)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    public void ShowTuning() => TweaksTab.IsChecked = true;
 
     /// <summary>Mientras una pestaña trabaja no se puede cambiar a otra ni cerrar.</summary>
     public void SetWorking(bool working)

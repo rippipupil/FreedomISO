@@ -51,7 +51,11 @@ function powercfg.exe { $global:LASTEXITCODE = 0
     } }
 function Get-CimInstance { [CmdletBinding()] param($Namespace, $ClassName) if ($ClassName -eq 'Win32_PhysicalMemory') { return [pscustomobject]@{ Capacity = [uint64]17179869184; Speed = 6000; ConfiguredClockSpeed = 4800; FormFactor = 8 } }
     if ($ClassName -eq 'Win32_OperatingSystem') { return [pscustomobject]@{ LastBootUpTime = (Get-Date).AddDays(-9.5) } }
-    if ($ClassName -eq 'Win32_ComputerSystem') { return [pscustomobject]@{ AutomaticManagedPagefile = $w.AutoPage } }
+    if ($ClassName -eq 'Win32_ComputerSystem') { return [pscustomobject]@{ AutomaticManagedPagefile = $w.AutoPage; Manufacturer = 'ACME'; Model = "Raro~1`t"; PCSystemType = 2; TotalPhysicalMemory = [uint64]17000000000 } }
+    if ($ClassName -eq 'Win32_SystemEnclosure') { return [pscustomobject]@{ ChassisTypes = [uint16[]](10, 3) } }
+    if ($ClassName -eq 'Win32_Processor') { return [pscustomobject]@{ Name = 'Intel(R) Core(TM) i5'; NumberOfCores = 6; NumberOfLogicalProcessors = 12 } }
+    if ($ClassName -eq 'BatteryStaticData') { if (!$w.Battery) { throw 'no compatible' }; return [pscustomobject]@{ DesignedCapacity = [uint32]50000 } }
+    if ($ClassName -eq 'BatteryFullChargedCapacity') { return [pscustomobject]@{ FullChargedCapacity = [uint32]40000 } }
     if ($ClassName -eq 'Win32_PageFileSetting') { return $w.PageFiles }
     if ($ClassName -eq 'AntiVirusProduct') { return @(('Windows Defender', 0x61100), ('Avast', 0x41000), ('Viejo', 0x40000) | ForEach-Object { [pscustomobject]@{ displayName = $_[0]; productState = [uint32]$_[1] } }) }
     if ($ClassName -eq 'Win32_VideoController') { return @(('NVIDIA GeForce RTX 4070', $null, 'oem7.inf'), ('Intel(R) UHD Graphics 770', [uint32]1920, 'oem9.inf') | ForEach-Object { [pscustomobject]@{ Name = $_[0]; CurrentHorizontalResolution = $_[1]; InfFilename = $_[2]; DriverDate = $(if ($_[1]) { $null } else { (Get-Date).AddDays(-400.5) }) } }) }
@@ -66,7 +70,7 @@ function Get-WindowsOptionalFeature { [CmdletBinding()] param([switch]$Online, $
 function Disable-WindowsOptionalFeature { [CmdletBinding()] param([switch]$Online, $FeatureName, [switch]$NoRestart) $w.Vmp = 'DisablePending' }
 function Enable-WindowsOptionalFeature { [CmdletBinding()] param([switch]$Online, $FeatureName, [switch]$All, [switch]$NoRestart) $w.Vmp = 'Enabled' }
 function Get-Partition { [CmdletBinding()] param($DriveLetter) if ($DriveLetter -ne 'C') { throw $DriveLetter }; 1 }
-function Get-Disk { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$P) process { 1 } }
+function Get-Disk { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$P) process { [pscustomobject]@{ FriendlyName = 'Disco Uno'; BusType = 'SATA'; Size = [uint64]1000204886016 } } }
 function Get-BitLockerVolume { [CmdletBinding()] param($MountPoint) [pscustomobject]@{ VolumeStatus = 'FullyEncrypted'; EncryptionMethod = 'XtsAes128' } }
 function Get-PhysicalDisk { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$P) process { if ($w.Raid) { throw 'raro' }; [pscustomobject]@{ MediaType = 'HDD'; FriendlyName = 'Disco Uno'; HealthStatus = 'Warning' } } }
 function Dism.exe { $global:LASTEXITCODE = $w.Dism }
@@ -154,6 +158,8 @@ New-World; $w.Eee = @(); Run 'read'; Check 'tarjeta de red sin ese ajuste' ((Sta
 New-World; $w.Eee = @(); $w.Nets = @(); $w.Reg.Remove("$($services)Spooler"); Run 'read'; Check 'PC sin red ni cola de impresión: los demás se leen igual' ((State 'dns.0') -eq 'na' -and (State 'impresora.0') -eq 'na' -and (State 'energia.0') -eq 'no')
 New-World; Run 'cable.0.si' ''; Check 'cable: no toca ajustes con nombre parecido' ($w.Eee[1].RegistryValue[0] -eq '1')
 New-World; Run 'telemetria.1.si' ''; Check 'tareas: no toca otras' ($w.Tasks[2].State -eq 'Ready')
+New-World; $env:SystemDrive = 'C:'; Run 'piezas'; $a = $out -join ';'; $w.Battery = @(); $w.Raid = $true; Run 'piezas'; $b = $out -join ';'
+$out += $a; Check 'piezas del PC, y uno sin batería y con un disco raro' ($a -eq "DATO`tequipo`tACME~Raro 1~2;DATO`tramtotal`t17000000000;DATO`tcaja`t10 3;DATO`tnucleos`tIntel(R) Core(TM) i5~6~12;DATO`talmacen`tDisco Uno~SATA~HDD~1000204886016;DATO`tcarga`t50000~40000" -and $b -match 'nucleos' -and $b -notmatch 'carga|almacen')
 New-World; Run 'punto'; $a = 'HECHO' -in $out; $w.NoRestore = $true; Run 'punto'; Check 'punto de restauración, y qué pasa si está apagado' ($a -and $out[-1] -eq "FALLO`tapagado en este PC")
 New-World; Run 'componentes'; $a = $out[-1] -eq 'HECHO'; $w.Dism = 87; Run 'componentes'; Check 'limpieza de componentes, bien y mal' ($a -and $out[-1] -like "FALLO`t*87*")
 New-World; Run 'descargas'; Check 'limpieza de descargas' ($out[-1] -eq 'HECHO')

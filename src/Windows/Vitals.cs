@@ -21,10 +21,26 @@ static class Vitals
 
     static string Gigabytes(ulong bytes) => (bytes / 1073741824.0).ToString("0.0", Spanish);
 
-    static string Now(bool total)
+    static Memory? Look()
     {
         var memory = new Memory { Length = (uint)Marshal.SizeOf<Memory>() };
-        if (!GlobalMemoryStatusEx(ref memory)) return "";
+        return GlobalMemoryStatusEx(ref memory) ? memory : null;
+    }
+
+    /// <summary>% de la RAM en uso.</summary>
+    public static double? Load() => Look()?.Load;
+    public static ulong FreeBytes() => Look()?.Available ?? 0;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct Power { public byte Plugged, Flag, Percent, Saver; public int Left, Full; }
+    [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out Power power);
+
+    /// <summary>Con batería, Windows frena el PC y las pruebas salen peor.</summary>
+    public static bool OnBattery => GetSystemPowerStatus(out var power) && power.Plugged == 0;
+
+    static string Now(bool total)
+    {
+        if (Look() is not { } memory) return "";
         var processes = Process.GetProcesses();
         foreach (var process in processes) process.Dispose();
         return $"{Gigabytes(memory.Total - memory.Available)}{(total ? " de " + Gigabytes(memory.Total) : "")} GB y {processes.Length} procesos";

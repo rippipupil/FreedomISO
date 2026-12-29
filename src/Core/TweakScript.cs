@@ -74,6 +74,20 @@ public static class TweakScript
             Dato 'arranque' ([string]$_.TimeCreated.ToFileTimeUtc() + '~' + $total) } } catch { }
         """;
 
+    /// <summary>Las piezas del PC para <see cref="Machine"/>. No se leen números de serie ni nombres de usuario.</summary>
+    public static string Parts => """
+        $ProgressPreference = 'SilentlyContinue'; $ErrorActionPreference = 'SilentlyContinue'
+        try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
+        function Dato($clave, $valor) { 'DATO' + [char]9 + $clave + [char]9 + ([string]$valor -replace '\s+', ' ') }
+        function Une($partes) { (@($partes) | ForEach-Object { ([string]$_ -replace '~', ' ').Trim() }) -join '~' }
+        try { $e = Get-CimInstance -ClassName Win32_ComputerSystem; Dato 'equipo' (Une @($e.Manufacturer, $e.Model, $e.PCSystemType)); Dato 'ramtotal' $e.TotalPhysicalMemory } catch { }
+        try { Get-CimInstance -ClassName Win32_SystemEnclosure | ForEach-Object { Dato 'caja' (@($_.ChassisTypes) -join ' ') } } catch { }
+        try { $c = @(Get-CimInstance -ClassName Win32_Processor); if ($c.Count) { Dato 'nucleos' (Une @($c[0].Name, ($c | Measure-Object NumberOfCores -Sum).Sum, ($c | Measure-Object NumberOfLogicalProcessors -Sum).Sum)) } } catch { }
+        try { $d = Get-Partition -DriveLetter $env:SystemDrive[0] | Get-Disk; $f = $d | Get-PhysicalDisk; Dato 'almacen' (Une @($d.FriendlyName, $d.BusType, $f.MediaType, $d.Size)) } catch { }
+        try { $n = (Get-CimInstance -Namespace root\wmi -ClassName BatteryStaticData | Measure-Object DesignedCapacity -Sum).Sum
+            $l = (Get-CimInstance -Namespace root\wmi -ClassName BatteryFullChargedCapacity | Measure-Object FullChargedCapacity -Sum).Sum; if ($n -and $l) { Dato 'carga' (Une @($n, $l)) } } catch { }
+        """;
+
     public static string Key(Tweak tweak, int index) => tweak.Id + "." + index;
 
     static string Reading(string key, ScriptSetting setting) => $"Lee '{key}' {{ {setting.Read} }}";

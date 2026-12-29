@@ -54,7 +54,7 @@
                                 </DockPanel>
                                 <StackPanel Margin="0,8,0,0">
                                     <TextBlock Text="{Binding Item.Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="42" />
-                                    <TextBlock Text="{Binding Item.Detail}" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,2,0,0" MaxHeight="70" TextWrapping="Wrap" Visibility="{Binding ShowDetail, Converter={StaticResource Show}}" />
+                                    <TextBlock Text="{Binding Text}" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,2,0,0" MaxHeight="70" TextWrapping="Wrap" Visibility="{Binding ShowDetail, Converter={StaticResource Show}}" />
                                     <TextBlock Text="{Binding Outcome}" Foreground="{Binding OutcomeInk}" FontSize="12.5" Margin="0,2,0,0" MaxHeight="70" TextWrapping="Wrap" Visibility="{Binding HasOutcome, Converter={StaticResource Show}}" />
                                 </StackPanel>
                             </DockPanel>

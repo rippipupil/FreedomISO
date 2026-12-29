@@ -1,0 +1,120 @@
+<UserControl x:Class="FreedomISO.AnalyzeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Show" />
+        <Style x:Key="Box" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Surface}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="Margin" Value="6" />
+        </Style>
+        <!-- El mismo separador que los sectores de Optimizar. -->
+        <Style x:Key="Head" TargetType="HeaderedContentControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="HeaderedContentControl">
+                        <StackPanel>
+                            <DockPanel Margin="6,12,6,8">
+                                <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding Header}" FontSize="20" FontWeight="SemiBold" Margin="0,0,16,0" />
+                                <Border Height="2" Background="{StaticResource Ink}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ContentPresenter />
+                        </StackPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Grid" TargetType="ItemsControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ItemsPanel">
+                <Setter.Value><ItemsPanelTemplate><UniformGrid Columns="{Binding Columns, RelativeSource={RelativeSource AncestorType=Window}}" VerticalAlignment="Top" /></ItemsPanelTemplate></Setter.Value>
+            </Setter>
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Box}" MinHeight="136" AutomationProperties.Name="{Binding Spoken}">
+                            <DockPanel>
+                                <ProgressBar DockPanel.Dock="Bottom" Style="{StaticResource Progress}" Value="{Binding Percent, Mode=OneWay}" Foreground="{Binding BarInk}" Visibility="{Binding Working, Converter={StaticResource Show}}" AutomationProperties.Name="{Binding Title}" />
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Value}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HasValue, Converter={StaticResource Show}}" />
+                                    <TextBlock Text="{Binding Note}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,8" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Lines" TargetType="ItemsControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Box}" Padding="16,12">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Note}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="28,14">
+            <DockPanel>
+                <Button x:Name="PlanButton" DockPanel.Dock="Right" Style="{StaticResource ApplyButton}" Content="Ver mi plan" Visibility="Collapsed" Click="OnPlan" />
+                <Button x:Name="StartButton" DockPanel.Dock="Right" Style="{StaticResource ApplyButton}" Content="Analizar mi PC" Click="OnStart" />
+                <Button x:Name="AgainButton" DockPanel.Dock="Right" Style="{StaticResource Button}" Content="Repetir" Margin="0,0,10,0" Visibility="Collapsed" Click="OnAgain" />
+                <Button x:Name="CopyButton" DockPanel.Dock="Right" Style="{StaticResource Button}" Content="Copiar informe" Margin="0,0,10,0" Visibility="Collapsed" Click="OnCopyReport" />
+                <Button x:Name="StopButton" DockPanel.Dock="Right" Style="{StaticResource Button}" Content="Parar" Visibility="Collapsed" Click="OnStop" />
+                <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
+        <ScrollViewer x:Name="Scroll" Focusable="False" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Padding="22,6,8,0">
+            <StackPanel Margin="0,0,0,10">
+                <StackPanel x:Name="Intro">
+                    <Border Style="{StaticResource Box}" Padding="22,20" Margin="6,8,6,6">
+                        <StackPanel>
+                            <TextBlock Text="Qué va a hacer" FontSize="20" FontWeight="SemiBold" />
+                            <TextBlock TextWrapping="Wrap" LineHeight="22" Margin="0,8,0,0"
+                                       Text="Mira qué piezas tiene tu PC, prueba el procesador, la RAM, el disco y la red, y elige los ajustes que le convienen. De cada uno te dice el motivo y el riesgo." />
+                            <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="22" Margin="0,8,0,0"
+                                       Text="Analizar no cambia nada: al final decides tú qué se aplica. Tarda entre uno y dos minutos y el ventilador puede acelerarse. Cierra antes los juegos y programas que tengas abiertos." />
+                            <TextBlock x:Name="BatteryNote" Foreground="{StaticResource Warn}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" Text="Estás con batería, y así Windows frena el portátil. Enchúfalo antes de empezar para que las pruebas salgan bien." />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Box}" Padding="22,18">
+                        <StackPanel>
+                            <TextBlock Text="¿Para qué lo usas más?" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10" />
+                            <WrapPanel>
+                                <RadioButton x:Name="ForAll" Style="{StaticResource Filter}" GroupName="Use" Content="De todo" IsChecked="True" />
+                                <RadioButton x:Name="ForGames" Style="{StaticResource Filter}" GroupName="Use" Content="Juegos" />
+                                <RadioButton x:Name="ForWork" Style="{StaticResource Filter}" GroupName="Use" Content="Trabajo o estudios" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <CheckBox x:Name="NetCard" Style="{StaticResource Card}" Tag="Igual" Height="Auto" IsChecked="True" AutomationProperties.Name="Probar la velocidad de internet">
+                        <StackPanel Margin="6,2,70,2">
+                            <TextBlock Text="Probar la velocidad de internet" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock x:Name="NetNote" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </CheckBox>
+                </StackPanel>
+                <HeaderedContentControl x:Name="TestsHead" Style="{StaticResource Head}" Header="Analizando"><ItemsControl x:Name="Tests" Style="{StaticResource Grid}" /></HeaderedContentControl>
+                <HeaderedContentControl x:Name="PlanHead" Style="{StaticResource Head}" Header="Tu plan"><ItemsControl x:Name="Choices" Style="{StaticResource Grid}" /></HeaderedContentControl>
+                <HeaderedContentControl x:Name="PartsHead" Style="{StaticResource Head}" Header="Tu PC"><ItemsControl x:Name="Parts" Style="{StaticResource Grid}" /></HeaderedContentControl>
+                <HeaderedContentControl x:Name="ResultsHead" Style="{StaticResource Head}" Header="Pruebas"><ItemsControl x:Name="Results" Style="{StaticResource Grid}" /></HeaderedContentControl>
+                <HeaderedContentControl x:Name="AdviceHead" Style="{StaticResource Head}" Header="Lo que solo puedes hacer tú"><ItemsControl x:Name="Advices" Style="{StaticResource Lines}" /></HeaderedContentControl>
+                <HeaderedContentControl x:Name="SkippedHead" Style="{StaticResource Head}" Header="Lo que no he elegido, y por qué"><ItemsControl x:Name="Skipped" Style="{StaticResource Lines}" /></HeaderedContentControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
