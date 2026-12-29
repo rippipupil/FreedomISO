@@ -50,6 +50,12 @@ function powercfg.exe { $global:LASTEXITCODE = 0
             } }
     } }
 function Get-CimInstance { [CmdletBinding()] param($Namespace, $ClassName) if ($ClassName -eq 'Win32_PhysicalMemory') { return [pscustomobject]@{ Capacity = [uint64]17179869184; Speed = 6000; ConfiguredClockSpeed = 4800; FormFactor = 8 } }
+    if ($ClassName -eq 'Win32_OperatingSystem') { return [pscustomobject]@{ LastBootUpTime = (Get-Date).AddDays(-9.5) } }
+    if ($ClassName -eq 'Win32_ComputerSystem') { return [pscustomobject]@{ AutomaticManagedPagefile = $w.AutoPage } }
+    if ($ClassName -eq 'Win32_PageFileSetting') { return $w.PageFiles }
+    if ($ClassName -eq 'AntiVirusProduct') { return @(('Windows Defender', 0x61100), ('Avast', 0x41000), ('Viejo', 0x40000) | ForEach-Object { [pscustomobject]@{ displayName = $_[0]; productState = [uint32]$_[1] } }) }
+    if ($ClassName -eq 'Win32_VideoController') { return @(('NVIDIA GeForce RTX 4070', $null, 'oem7.inf'), ('Intel(R) UHD Graphics 770', [uint32]1920, 'oem9.inf') | ForEach-Object { [pscustomobject]@{ Name = $_[0]; CurrentHorizontalResolution = $_[1]; InfFilename = $_[2] } }) }
+    if ($ClassName -eq 'Win32_PerfRawData_PerfProc_Process') { return @(('chrome', 600MB), ('chrome#1', 500MB), ('chrome#12', 100MB), ('svchost', 900MB), ('Discord', 1MB) | ForEach-Object { [pscustomobject]@{ Name = $_[0]; WorkingSetPrivate = [uint64]$_[1] } }) }
     if ($ClassName -eq 'Win32_Battery') { return $w.Battery }
     if ($ClassName -eq 'MSPower_DeviceEnable') { return $w.PowerDown }
     [pscustomobject]@{ SecurityServicesRunning = $w.Vbs } }
@@ -62,12 +68,15 @@ function Enable-WindowsOptionalFeature { [CmdletBinding()] param([switch]$Online
 function Get-Partition { [CmdletBinding()] param($DriveLetter) if ($DriveLetter -ne 'C') { throw $DriveLetter }; 1 }
 function Get-Disk { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$P) process { 1 } }
 function Get-BitLockerVolume { [CmdletBinding()] param($MountPoint) [pscustomobject]@{ VolumeStatus = 'FullyEncrypted'; EncryptionMethod = 'XtsAes128' } }
-function Get-PhysicalDisk { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$P) process { if ($w.Raid) { throw 'raro' }; [pscustomobject]@{ MediaType = 'HDD' } } }
+function Get-PhysicalDisk { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$P) process { if ($w.Raid) { throw 'raro' }; [pscustomobject]@{ MediaType = 'HDD'; FriendlyName = 'Disco Uno'; HealthStatus = 'Warning' } } }
 function Dism.exe { $global:LASTEXITCODE = $w.Dism }
 # --- red ---
 function Get-NetAdapterAdvancedProperty { [CmdletBinding()] param($Name, $RegistryKeyword) $w.Eee }
+# El modo de energía va por una función de Windows: aquí la sustituye una clase con el mismo nombre.
+Add-Type -TypeDefinition 'using System; namespace Energia { public static class Modo { public static Guid Actual; public static uint Error; public static uint PowerGetUserConfiguredACPowerMode(out Guid m) { m = Actual; return Error; } public static uint PowerSetUserConfiguredACPowerMode(ref Guid m) { if (Error == 0) Actual = m; return Error; } } }'
 function Set-NetAdapterAdvancedProperty { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$P, $RegistryValue) process { $P.RegistryValue = @([string]$RegistryValue) } }
 function Get-WinEvent { [CmdletBinding()] param($FilterHashtable, $MaxEvents) if ($w.NoBoots) { Write-Error 'no hay eventos'; return }
+    if ($FilterHashtable.Id -contains 101) { return [pscustomobject]@{} | Add-Member -PassThru ScriptMethod ToXml { "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><EventData><Data Name='Name'>upd.exe</Data><Data Name='FriendlyName'>Update~Helper  X</Data><Data Name='TotalTime'>9000</Data><Data Name='DegradationTime'>7000</Data><Data Name='CompanyName'>ACME</Data></EventData></Event>" } }
     [pscustomobject]@{ TimeCreated = ([DateTime]'2026-12-01T08:00:00') } | Add-Member -PassThru ScriptMethod ToXml { "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><EventID>100</EventID></System><EventData><Data Name='MainPathBootTime'>20000</Data><Data Name='BootTime'>41234</Data></EventData></Event>" } }
 function Get-NetAdapter { [CmdletBinding()] param([switch]$Physical) $w.Nets }
 function Get-DnsClientServerAddress { [CmdletBinding()] param($InterfaceIndex, $AddressFamily) [pscustomobject]@{ ServerAddresses = @(if ($f = Fixed 'Tcpip') { $f.Split(',') } else { '192.168.1.1' }) } }
@@ -83,9 +92,10 @@ function Resolve-DnsName { [CmdletBinding()] param([Parameter(Position = 0)]$Nam
 function Checkpoint-Computer { [CmdletBinding()] param($Description, $RestorePointType) if ($w.NoRestore) { throw "apagado`r`nen este PC" } }
 function Delete-DeliveryOptimizationCache { [CmdletBinding()] param([switch]$Force) }
 
-$extra = @{ WSAIFabricSvc = 2; InventorySvc = 3; MapsBroker = 2; TrkWks = 2; WMPNetworkSvc = 3; RetailDemo = 3; WalletService = 3; XblAuthManager = 3; XblGameSave = 3; XboxNetApiSvc = 3; whesvc = 2; Ndu = 2; LanmanServer = 2; SSDPSRV = 3; upnphost = 3; fdPHost = 3; FDResPub = 3 }
+$extra = @{ WSAIFabricSvc = 2; InventorySvc = 3; MapsBroker = 2; TrkWks = 2; WMPNetworkSvc = 3; RetailDemo = 3; WalletService = 3; XblAuthManager = 3; XblGameSave = 3; XboxNetApiSvc = 3; whesvc = 2; Ndu = 2; LanmanServer = 2; SSDPSRV = 3; upnphost = 3; fdPHost = 3; FDResPub = 3; HpTouchpointAnalyticsService = 2; SystemUsageReportSvc_QUEENCREEK = 2; ESRV_SVC_QUEENCREEK = 2; NvTelemetryContainer = 2 }
 $scripts = @(Get-ChildItem $Folder -Filter '*.?.si.ps1' | ForEach-Object { $_.Name -replace '\.si\.ps1$' })
 function New-World {
+    [Energia.Modo]::Actual = [Guid]::Empty; [Energia.Modo]::Error = 0
     $script:w = @{
         Reg = @{
             "$($services)DiagTrack" = @{ Start = 2; DelayedAutostart = 0 }; "$($services)WSearch" = @{ Start = 2; DelayedAutostart = 1 }; "$($services)Spooler" = @{ Start = 2 }; "$($services)AppXSVC" = @{ Start = 2; DelayedAutostart = 0 }
@@ -94,10 +104,10 @@ function New-World {
         }
         Running = @{ AppXSVC = 1; DiagTrack = 1; WSearch = 1; Spooler = 1 }; Tasks = @(('Windows\Application Experience', 'Microsoft Compatibility Appraiser', 'Ready'), ('Windows\Application Experience', 'Microsoft Compatibility Appraiser Exp', 'Disabled'), ('Windows\Application Experience', 'Otra', 'Ready'),
             ('Windows\Customer Experience Improvement Program', 'Consolidator', 'Ready'), ('Windows\Customer Experience Improvement Program', 'UsbCeip', 'Disabled'), ('Windows\DiskDiagnostic', 'Microsoft-Windows-DiskDiagnosticResolver', 'Ready'),
-            ('Windows\Autochk', 'Proxy', 'Ready'), ('Office', 'Office Startup Boost', 'Ready'), ('Office', 'Office Automatic Updates 2.0', 'Ready') | ForEach-Object { [pscustomobject]@{ TaskPath = '\Microsoft\' + $_[0] + '\'; TaskName = $_[1]; State = $_[2] } })
-        Prelaunch = $true; Scan = 50; Low = $false; OtherAv = $false; Defrag = 0; Battery = @(1); PowerDown = @('PCI\VEN_8086&DEV_1\3&1_0', 'USB\VID_1\5_0' | ForEach-Object { [pscustomobject]@{ InstanceName = $_; Enable = $true } })
+            ('Windows\Autochk', 'Proxy', 'Ready'), ('Windows\Application Experience', 'MareBackup', 'Ready'), ('Windows\Power Efficiency Diagnostics', 'AnalyzeSystem', 'Ready'), ('Office', 'Office Startup Boost', 'Ready'), ('Office', 'Office Automatic Updates 2.0', 'Ready') | ForEach-Object { [pscustomobject]@{ TaskPath = '\Microsoft\' + $_[0] + '\'; TaskName = $_[1]; State = $_[2] } })
+        AutoPage = $true; PageFiles = @(); Prelaunch = $true; Scan = 50; Low = $false; OtherAv = $false; Defrag = 0; Battery = @(1); PowerDown = @('PCI\VEN_8086&DEV_1\3&1_0', 'USB\VID_1\5_0' | ForEach-Object { [pscustomobject]@{ InstanceName = $_; Enable = $true } })
         Plan = $balanced; Plans = @($balanced); Vbs = @(2); Reserve = 'Enabled'; Dism = 0; Vmp = 'Enabled'; Power = @{ ($balanced + $wifi) = @(0, 2); ($balanced + $usb) = @(1, 1); ($balanced + $saving[2]) = @(1, 2); ($balanced + $saving[3]) = @(1200, 600); ($balanced + $saving[4]) = @(1, 0); ($balanced + $saving[5]) = @(1, 2) }
-        Eee = @([pscustomobject]@{ Name = "Ethernet d'Ana"; RegistryKeyword = '*EEE'; RegistryValue = @('1') }, [pscustomobject]@{ Name = 'Raro'; RegistryKeyword = 'AdvancedEEE'; RegistryValue = @('1') })
+        Eee = @([pscustomobject]@{ Name = "Ethernet d'Ana"; RegistryKeyword = '*EEE'; RegistryValue = @('1') }, [pscustomobject]@{ Name = 'Raro'; RegistryKeyword = 'AdvancedEEE'; RegistryValue = @('1') }, [pscustomobject]@{ Name = 'Raro'; RegistryKeyword = 'GigaLite'; RegistryValue = @('0') }, [pscustomobject]@{ Name = 'Raro'; RegistryKeyword = 'PowerSavingMode'; RegistryValue = @('2') })
         Nets = @([pscustomobject]@{ InterfaceGuid = '{N1}'; PnPDeviceID = 'pci\ven_8086&dev_1\3&1'; ifIndex = 7; Status = 'Up'; NdisPhysicalMedium = 14; ReceiveLinkSpeed = [uint64]100000000 }, [pscustomobject]@{ InterfaceGuid = '{N2}'; ifIndex = 8; Status = 'Disconnected'; NdisPhysicalMedium = 9 })
         Speed = @{ '192.168.1.1' = 40; '1.1.1.1' = 5; '8.8.8.8' = 15; '9.9.9.9' = 25 }
     }
@@ -109,7 +119,7 @@ function Run($file, $before) {
 function State($id) { $l = @($out | Where-Object { $_ -like "LEE`t$id`t*" }); if ($l.Count -ne 1) { return 'lineas=' + $l.Count }; $p = $l[0].Split("`t"); $script:raw = $p[3]; $p[2] }
 function Check($what, $ok) { if ($ok) { "bien  $what" } else { $script:failed++; "MAL   $what"; $script:out | ForEach-Object { "        $_" } } }
 function Sorted($x) { if ($x -is [hashtable]) { $o = [ordered]@{}; foreach ($k in $x.Keys | Sort-Object) { $o[$k] = Sorted $x[$k] }; $o } else { , $x } }
-function Shot { Sorted $w | ConvertTo-Json -Depth 6 -Compress }
+function Shot { [string][Energia.Modo]::Actual + (Sorted $w | ConvertTo-Json -Depth 6 -Compress) }
 
 New-World; Run 'read'; $all = @($out | Where-Object { $_ -like "LEE`t*" })
 Check "lee los $($all.Count) ajustes de una vez y ninguno está puesto" ($all.Count -eq $scripts.Count -and !($all -notmatch "^LEE`t[a-z.0-9-]+`tno`t"))
@@ -147,9 +157,17 @@ New-World; Run 'read'; $null = State 'wifi.0'; $b = $raw; Run 'energia.0.si' '';
 Check 'Wi-Fi: si cambias de plan de energía, también se deshace' ($w.Plan -eq $balanced -and "$($w.Power[$balanced + $wifi])" -eq '0 2')
 New-World; $env:SystemDrive = 'C:'; $w.Reg['HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'] = @{ DisplayName = 'NVIDIA App 11.0' }; Run 'datos'; $d = $out -join ';'
 Check 'datos del PC para los consejos' ($d -match "DATO`tversion`t\d+" -and $d -match "DATO`tram`t17179869184~6000~4800~8" -and $d -match "DATO`tdisco`tHDD" -and $d -match "DATO`tcable`t100000000" -and $d -match "DATO`tnvidia`t1" -and $d -match "DATO`tcifrado`tFullyEncrypted~XtsAes128")
-$w.Raid = $true; Run 'datos'; Check 'datos: si uno falla, salen los demás' (($out -match 'ram') -and ($out -match 'cable') -and !($out -match 'disco'))
+$w.Reg['HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'] = @{ UBR = 9711 }; $w.AutoPage = $false; Run 'datos'; $d = $out -join ';'
+Check 'datos: lo que frena el PC' ($d -match "DATO`trevision`t9711" -and $d -match "DATO`tdias`t9(;|$)" -and $d -match "DATO`tpaginacion`tno" -and $d -match "DATO`tsalud`tDisco Uno~Warning" -and ($out -like "DATO`tantivirus*").Count -eq 2 -and $d -match "DATO`tbateria`t1" -and
+    $d -match "DATO`tgrafica`tNVIDIA GeForce RTX 4070~0~oem7.inf;DATO`tgrafica`tIntel\(R\) UHD Graphics 770~1920~" -and $d -match "DATO`tuso`tchrome~$(1200MB);" -and $d -match "DATO`tlento`tUpdate Helper X~7000~ACME")
+$w.PageFiles = @(1); Run 'datos'; $a = $out -match 'paginacion'; $w.PageFiles = @(); $w.AutoPage = $true; Run 'datos'; Check 'memoria virtual puesta a mano o automática: no avisa' (!$a -and !($out -match 'paginacion'))
+New-World; [Energia.Modo]::Error = 50; Run 'read'; $a = State 'modo-energia.0'; Run 'modo-energia.0.si' ''; Check 'modo de energía que Windows no deja cambiar: lo dice' ($a -eq 'na' -and ($out -match "^FALLO`t.*error 50"))
+New-World; [Energia.Modo]::Actual = '961cc777-2547-4f9d-8174-7d86181b8a7a'; Run 'read'; $null = State 'modo-energia.0'; $b = $raw; Run 'modo-energia.0.si' ''; Run 'modo-energia.0.no' $b; Check 'modo de energía: vuelve al que tenías' ([string][Energia.Modo]::Actual -eq $b -and $b -like '961c*')
+New-World; $w.Eee = @($w.Eee[0]); Run 'read'; Check 'tarjeta de red sin modos ecológicos' ((State 'cable-verde.0') -eq 'na' -and (State 'cable.0') -eq 'no')
+New-World; foreach ($s in 'HpTouchpointAnalyticsService', 'ESRV_SVC_QUEENCREEK') { $w.Reg.Remove($services + $s) }; Run 'read'; Check 'marcas: se ofrece con que esté una' ((State 'marcas.0') -eq 'na' -and (State 'marcas.3') -eq 'no')
+New-World; $w.Raid = $true; Run 'datos'; Check 'datos: si uno falla, salen los demás' (($out -match 'ram') -and ($out -match 'cable') -and !($out -match "DATO`tdisco"))
 New-World; Run 'datos'; $a = $out -match "^DATO`tarranque`t"; $w.NoBoots = $true; Run 'datos'; Check 'arranques apuntados por Windows, y PC sin ninguno' ("$a" -eq "DATO`tarranque`t$(([DateTime]'2026-12-01T08:00:00').ToFileTimeUtc())~41234" -and !($out -match 'arranque') -and ($out -match 'ram'))
-New-World; Run 'recogida.0.si' ''; Check 'tareas que recogen datos: solo esas' ((@($w.Tasks | Where-Object { $_.State -eq 'Ready' } | ForEach-Object { $_.TaskName }) -join ',') -eq 'Microsoft Compatibility Appraiser,Otra,Microsoft-Windows-DiskDiagnosticResolver,Office Startup Boost,Office Automatic Updates 2.0')
+New-World; Run 'recogida.0.si' ''; Check 'tareas que recogen datos: solo esas' ((@($w.Tasks | Where-Object { $_.State -eq 'Ready' } | ForEach-Object { $_.TaskName }) -join ',') -eq 'Microsoft Compatibility Appraiser,Otra,Microsoft-Windows-DiskDiagnosticResolver,MareBackup,AnalyzeSystem,Office Startup Boost,Office Automatic Updates 2.0')
 New-World; $w.Tasks | Where-Object { $_.TaskName -in 'Consolidator', 'Proxy' } | ForEach-Object { $_.State = 'Disabled' }; Run 'read'; $a = State 'recogida.0'; Run 'recogida.0.no' $raw; Check 'tareas que ya habías apagado tú: siguen apagadas' ($a -eq 'si' -and (State 'recogida.0') -eq 'si')
 New-World; $w.Tasks = @(); $w.OtherAv = $true; $w.Battery = @(); $w.PowerDown = @(); $w.Power.Remove($balanced + $usb); Run 'read'; $a = 'office.0', 'antivirus.0', 'dormido.0', 'red-despierta.0', 'usb.0' | ForEach-Object { State $_ }
 Check 'PC sin Office, con otro antivirus, sin batería: no se ofrecen' (("$a" -eq 'na na na na na') -and (State 'pcie.0') -eq 'no')

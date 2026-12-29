@@ -41,6 +41,18 @@ public static class TweakScript
         $ProgressPreference = 'SilentlyContinue'; $ErrorActionPreference = 'SilentlyContinue'
         function Dato($clave, $valor) { 'DATO' + [char]9 + $clave + [char]9 + $valor }
         try { Dato 'version' ([Environment]::OSVersion.Version.Build) } catch { }
+        try { Dato 'revision' (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR } catch { }
+        try { $e = Get-CimInstance -ClassName Win32_OperatingSystem; if ($e.LastBootUpTime) { Dato 'dias' ([int][Math]::Floor(((Get-Date) - $e.LastBootUpTime).TotalDays)) } } catch { }
+        try { Dato 'libre' ([IO.DriveInfo]$env:SystemDrive).AvailableFreeSpace } catch { }
+        try { $e = Get-CimInstance -ClassName Win32_ComputerSystem; if ($e.AutomaticManagedPagefile -eq $false -and !@(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop).Count) { Dato 'paginacion' 'no' } } catch { }
+        try { Get-PhysicalDisk | ForEach-Object { Dato 'salud' ([string]$_.FriendlyName + '~' + [string]$_.HealthStatus) } } catch { }
+        try { Get-CimInstance -Namespace root\SecurityCenter2 -ClassName AntiVirusProduct | Where-Object { $_.productState -band 0x1000 } | ForEach-Object { Dato 'antivirus' $_.displayName } } catch { }
+        try { if (@(Get-CimInstance -ClassName Win32_Battery).Count) { Dato 'bateria' 1 } } catch { }
+        try { Get-CimInstance -ClassName Win32_VideoController | ForEach-Object { Dato 'grafica' ([string]$_.Name + '~' + [int]$_.CurrentHorizontalResolution + '~' + [string]$_.InfFilename) } } catch { }
+        try { Get-CimInstance -ClassName Win32_PerfRawData_PerfProc_Process | Group-Object { $_.Name -replace '#\d+$', '' } | ForEach-Object { Dato 'uso' ($_.Name + '~' + ($_.Group | Measure-Object WorkingSetPrivate -Sum).Sum) } } catch { }
+        try { Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 101, 103; StartTime = (Get-Date).AddDays(-30) } -MaxEvents 100 | ForEach-Object {
+            $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }
+            Dato 'lento' ((@($(if ($d.FriendlyName) { $d.FriendlyName } else { $d.Name }), $d.DegradationTime, $d.CompanyName) | ForEach-Object { ([string]$_ -replace '[~\s]+', ' ').Trim() }) -join '~') } } catch { }
         try { Get-CimInstance -ClassName Win32_PhysicalMemory | ForEach-Object { Dato 'ram' ((@($_.Capacity, $_.Speed, $_.ConfiguredClockSpeed, $_.FormFactor) | ForEach-Object { [string]$_ }) -join '~') } } catch { }
         try { Get-Partition -DriveLetter $env:SystemDrive[0] | Get-Disk | Get-PhysicalDisk | ForEach-Object { Dato 'disco' $_.MediaType } } catch { }
         try { $c = Get-BitLockerVolume -MountPoint $env:SystemDrive; Dato 'cifrado' ([string]$c.VolumeStatus + '~' + [string]$c.EncryptionMethod) } catch { }
@@ -115,6 +127,7 @@ public static class TweakScript
         $listas = @{
             telemetria = @('\Microsoft\Windows\Application Experience\'), 'Microsoft Compatibility Appraiser*'
             office = @('\Microsoft\Office\'), 'Office Startup Boost*'
+            repasos = @('\Microsoft\Windows\Application Experience\', '\Microsoft\Windows\Power Efficiency Diagnostics\'), 'MareBackup', 'AnalyzeSystem'
             recogida = @('\Microsoft\Windows\Customer Experience Improvement Program\', '\Microsoft\Windows\Autochk\', '\Microsoft\Windows\DiskDiagnostic\', '\Microsoft\Windows\Feedback\Siuf\', '\Microsoft\Windows\Application Experience\'),
                 'Consolidator', 'UsbCeip', 'Proxy', 'Microsoft-Windows-DiskDiagnosticDataCollector', 'DmClient', 'DmClientOnScenarioDownload', 'StartupAppTask'
         }
@@ -201,6 +214,27 @@ public static class TweakScript
             if ($b[0] -ne (Plan) -and ((powercfg.exe /list) -join ' ') -match $b[0]) { Ahorro-Pon $n $b[0] $b[1] $b[2] } # se puso con otro plan de energía
         }
 
+        # El modo de energía de Configuración, con la función que Microsoft documenta. El signo # es una comilla doble.
+        $rapido = 'ded574b5-45a0-4f42-8737-46345c09c238'
+        function Modo-Listo {
+            if ('Energia.Modo' -as [type]) { return }
+            $api = '[DllImport(#powrprof.dll#)] public static extern uint PowerGetUserConfiguredACPowerMode(out Guid modo); [DllImport(#powrprof.dll#)] public static extern uint PowerSetUserConfiguredACPowerMode(ref Guid modo);'
+            Add-Type -Namespace Energia -Name Modo -MemberDefinition $api.Replace('#', [string][char]34) -ErrorAction Stop
+        }
+        function Modo {
+            $g = [Guid]::Empty
+            try { Modo-Listo; $fallo = [Energia.Modo]::PowerGetUserConfiguredACPowerMode([ref]$g) } catch { $fallo = 1 }
+            if ($fallo) { 'na'; 'Tu Windows no tiene modos de energía'; return }
+            if ([string]$g -eq $rapido) { 'si' } else { 'no' }
+            [string]$g
+        }
+        function Modo-Pon($modo) {
+            $g = if ($modo) { [Guid]$modo } else { [Guid]::Empty } # todo ceros: Equilibrado, el de fábrica
+            Modo-Listo
+            $fallo = [Energia.Modo]::PowerSetUserConfiguredACPowerMode([ref]$g)
+            if ($fallo) { throw ('Windows no deja cambiar el modo de energía (error ' + $fallo + ')') }
+        }
+
         $hiber = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power'
         function Media {
             $k = Get-ItemProperty $hiber -ErrorAction Stop
@@ -283,6 +317,23 @@ public static class TweakScript
                 $valor = '1'
                 foreach ($a in $antes.Split('|')) { if ($a.StartsWith($p.Name + '=')) { $valor = $a.Substring($p.Name.Length + 1) } }
                 $p | Set-NetAdapterAdvancedProperty -RegistryValue $valor -ErrorAction Stop
+            }
+        }
+
+        $verdes = 'EnableGreenEthernet', 'GigaLite', 'PowerSavingMode', 'AdvancedEEE'
+        function Verde-Lista { Get-NetAdapterAdvancedProperty -Name * -ErrorAction SilentlyContinue | Where-Object { $_.RegistryKeyword -in $verdes } }
+        function Verde-Clave($p) { $p.Name + '/' + $p.RegistryKeyword + '=' }
+        function Verde {
+            $p = @(Verde-Lista)
+            if (!$p.Count) { 'na'; 'Tu tarjeta de red no tiene estos ahorros'; return }
+            if (@($p | Where-Object { [string]$_.RegistryValue -ne '0' }).Count) { 'no' } else { 'si' }
+            @($p | ForEach-Object { (Verde-Clave $_) + [string]$_.RegistryValue }) -join '|'
+        }
+        function Verde-Vuelve($antes) {
+            foreach ($p in @(Verde-Lista)) {
+                $valor = '1'; $clave = Verde-Clave $p
+                foreach ($a in $antes.Split('|')) { if ($a.StartsWith($clave)) { $valor = $a.Substring($clave.Length) } }
+                if ([string]$p.RegistryValue -ne $valor) { $p | Set-NetAdapterAdvancedProperty -RegistryValue $valor -ErrorAction Stop }
             }
         }
 

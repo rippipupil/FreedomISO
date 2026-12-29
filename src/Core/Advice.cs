@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace FreedomISO.Core;
 
@@ -15,6 +17,28 @@ public sealed class Advice
 
     /// <summary>La primera compilación de Windows 11 26H2.</summary>
     const int Build26H2 = 26300;
+    /// <summary>La revisión de 26H2 desde la que Microsoft da por hechas sus mejoras de memoria.</summary>
+    const int LeanRevision = 9818;
+
+    static readonly HashSet<string> OfWindows = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "_Total", "Idle", "System", "Secure System", "Registry", "Memory Compression", "svchost", "dwm", "explorer", "csrss", "lsass", "wininit", "winlogon", "services", "smss", "fontdrvhost", "sihost",
+        "MsMpEng", "WmiPrvSE", "powershell", "conhost", "audiodg", "RuntimeBroker", "SearchIndexer", "SearchHost", "StartMenuExperienceHost", "ShellExperienceHost", "TrustedInstaller", "TiWorker", "FreedomISO",
+    };
+    static readonly Dictionary<string, string> Friendly = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["chrome"] = "Chrome", ["msedge"] = "Edge", ["firefox"] = "Firefox", ["brave"] = "Brave", ["opera"] = "Opera", ["ms-teams"] = "Teams", ["olk"] = "Outlook", ["steamwebhelper"] = "Steam",
+        ["msedgewebview2"] = "el navegador interno de otras apps (WebView2)", ["vmmem"] = "máquinas virtuales", ["vmmemWSL"] = "Linux en Windows (WSL o Docker)",
+    };
+
+    static long Number(string text) => long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
+    static List<string[]> Parts(IEnumerable<string> facts, int count) => facts.Select(f => f.Split('~')).Where(p => p.Length == count).ToList();
+    static string Seconds(double ms) => (ms / 1000).ToString("0.#", CultureInfo.GetCultureInfo("es-ES")) + " s";
+    static string List(IEnumerable<string> items)
+    {
+        var all = items.ToList();
+        return all.Count < 2 ? string.Concat(all) : string.Join(", ", all.Take(all.Count - 1)) + " y " + all[all.Count - 1];
+    }
 
     /// <param name="output">Líneas "DATO, clave, valor" de <see cref="TweakScript.Facts"/>.</param>
     public static List<Advice> From(IEnumerable<string> output)
@@ -22,13 +46,50 @@ public sealed class Advice
         var facts = output.Select(l => l.Split('\t')).Where(p => p.Length == 3 && p[0] == "DATO").ToLookup(p => p[1], p => p[2]);
         var advice = new List<Advice>();
 
+        var failing = Parts(facts["salud"], 2).Where(d => d[1] is "Warning" or "Unhealthy").Select(d => d[0].Trim()).ToList();
+        if (failing.Count > 0)
+            advice.Add(new Advice("Haz una copia de tus archivos hoy", $"Windows dice que está fallando: {List(failing)}. Un disco así va lento y puede dejar de funcionar sin más aviso. Después, cámbialo"));
+
         if (int.TryParse(facts["version"].FirstOrDefault(), out var build) && build is >= 22000 and < Build26H2)
             advice.Add(new Advice("Pásate a Windows 11 26H2", "Tienes una versión anterior. La 26H2 gestiona mejor la memoria: en varias pruebas usa entre 1 y 2 GB menos recién encendido, aunque no en todos los PC. Es gratis", true));
+        else if (build == Build26H2 && Number(facts["revision"].FirstOrDefault() ?? "") is > 0 and < LeanRevision)
+            advice.Add(new Advice("Pon Windows al día", "Te faltan las mejoras de finales de 2026: Defender y OneDrive gastan menos memoria, y se arregló un fallo del ratón que daba tirones en algunos juegos. Actualiza también Edge, Office y Teams si los usas", true));
+
+        var cards = Parts(facts["grafica"], 3).Select(c => (Name: c[0], Screen: Number(c[1]) > 0, Inf: c[2],
+            Strong: Regex.IsMatch(c[0], @"NVIDIA|GeForce|Radeon.* RX|Arc.* [AB]\d{3}", RegexOptions.IgnoreCase), Weak: Regex.IsMatch(c[0], "Intel|AMD|Radeon", RegexOptions.IgnoreCase))).ToList();
+        if (cards.Any(c => c.Inf.Equals("display.inf", StringComparison.OrdinalIgnoreCase)))
+            advice.Add(new Advice("Instala el driver de tu gráfica", "Windows está usando uno de emergencia, sin aceleración: todo va a tirones y los juegos no funcionan. Bájalo de la web de NVIDIA, AMD o Intel"));
+        // En un portátil es normal que la pantalla cuelgue de la gráfica integrada.
+        else if (!facts["bateria"].Any() && cards.FirstOrDefault(c => c.Strong && !c.Screen) is { Name: { } strong } && cards.Any(c => c.Weak && !c.Strong && c.Screen) && !cards.Any(c => c.Strong && c.Screen))
+            advice.Add(new Advice("Cambia de sitio el cable del monitor", $"Está enchufado a la placa base y no a tu gráfica ({strong}). Ponlo en las salidas de la gráfica, más abajo por detrás del PC: los juegos pueden ir mucho mejor"));
+
+        var guards = facts["antivirus"].Where(a => a.Trim().Length > 0 && a.IndexOf("Defender", StringComparison.OrdinalIgnoreCase) < 0).Distinct().ToList();
+        if (guards.Count > 1)
+            advice.Add(new Advice("Quédate con un solo antivirus", $"Tienes activos {List(guards)}. Cada uno revisa cada archivo que abres, y se estorban. Quita los que sobren en Programas"));
+
+        if (facts["paginacion"].Any())
+            advice.Add(new Advice("Vuelve a encender la memoria virtual", "Está quitada, y cuando la RAM se llena los programas se cierran de golpe. Busca «Ajustar la apariencia y rendimiento de Windows» > Opciones avanzadas > Memoria virtual > Cambiar, y marca que Windows la administre"));
+
+        if (Number(facts["libre"].FirstOrDefault() ?? "") is > 0 and < 15L << 30 and var free)
+            advice.Add(new Advice("Haz sitio en el disco de Windows", $"Quedan {Format.Size(free)}. Con tan poco fallan las actualizaciones y Windows se queda sin sitio cuando la RAM se llena. Empieza por las limpiezas del sector Disco"));
+
+        if (Number(facts["dias"].FirstOrDefault() ?? "") is >= 7 and var days)
+            advice.Add(new Advice("Reinicia el PC", $"Lleva {days} días sin empezar de cero, y algunos programas se van quedando con memoria. Usa «Reiniciar»: con el inicio rápido, «Apagar» no lo limpia todo"));
+
+        var late = Parts(facts["lento"], 3).Where(l => l[0].Length > 0 && !l[2].StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase)).GroupBy(l => l[0])
+            .Select(g => (Name: g.Key, Times: g.Count(), Ms: g.Average(l => (double)Number(l[1])))).Where(l => l.Times > 1 && l.Ms >= 1000).OrderByDescending(l => l.Ms).Take(3).ToList();
+        if (late.Count > 0)
+            advice.Add(new Advice("Esto retrasa tu arranque", $"Windows ha apuntado que tardan más de lo normal: {List(late.Select(l => $"{l.Name} ({Seconds(l.Ms)} de más)"))}. Si no los necesitas al encender, apágalos en Arranque o quítalos en Programas"));
+
+        var hungry = Parts(facts["uso"], 2).Where(u => !OfWindows.Contains(u[0])).Select(u => (Name: Friendly.TryGetValue(u[0], out var name) ? name : u[0], Bytes: Number(u[1])))
+            .Where(u => u.Bytes >= 500L << 20).OrderByDescending(u => u.Bytes).Take(3).ToList();
+        if (hungry.Count > 0)
+            advice.Add(new Advice("Lo que más RAM usa ahora", $"{List(hungry.Select(u => $"{u.Name} ({Format.Size(u.Bytes)})"))}. Ciérralo cuando no lo uses y, si se abre con el PC, apágalo en Arranque"));
 
         if (facts["disco"].Contains("HDD"))
             advice.Add(new Advice("Pasa Windows a un SSD", "Lo tienes en un disco duro mecánico. Es el cambio que más se nota en todo el PC, por encima de cualquier ajuste"));
         // En un disco mecánico el cifrado no se nota, y los procesadores más nuevos lo hacen por hardware.
-        else if (facts["cifrado"].Any(c => c.StartsWith("FullyEncrypted~") && c.IndexOf("Hardware", System.StringComparison.OrdinalIgnoreCase) < 0))
+        else if (facts["cifrado"].Any(c => c.StartsWith("FullyEncrypted~") && c.IndexOf("Hardware", StringComparison.OrdinalIgnoreCase) < 0))
             advice.Add(new Advice("Tu disco está cifrado", "Protege tus archivos si te roban el PC, pero puede frenar un SSD rápido: en una prueba, hasta un 45 %. Si tu PC no sale de casa, puedes quitarlo en Configuración > Privacidad y seguridad > Cifrado de dispositivo"));
 
         // capacidad ~ velocidad que admite ~ velocidad a la que va ~ formato (8: PC de sobremesa, 12: portátil; el resto va soldada)

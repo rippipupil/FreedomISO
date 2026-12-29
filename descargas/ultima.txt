@@ -1,5 +1,5 @@
-0.9.0
-d50d464f84a977b41a47f9a408bf34459e71a3413012267f207490ed7a95efe6
-20 ajustes nuevos: ya son 106
-Menos procesos de fondo, IA en los navegadores y paneles
-Te avisa si el cifrado del disco puede frenar tu SSD
+0.10.0
+5b9602bf16f1787b65f066acbd45b4982cd114fb3d083ee385eac365c2db1139
+La app busca sola qué frena tu PC: pulsa «Ver consejos»
+Te dice qué programas gastan más RAM y cuáles retrasan el arranque
+8 ajustes nuevos: ya son 114

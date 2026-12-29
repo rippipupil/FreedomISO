@@ -397,7 +397,61 @@ public class AdviceTests
         Assert.Contains("Va a 4800 y admite 6000", advice.Detail);
     }
 
+    static List<string> Details(params string[] facts) => Advice.From(facts.Select(f => "DATO\t" + f)).Select(a => a.Title + ": " + a.Detail).ToList();
+
     [Theory]
+    [InlineData("salud\tSamsung SSD 980~Warning", "Samsung SSD 980")]
+    [InlineData("grafica\tMicrosoft Basic Display Adapter~1024~display.inf", "driver de tu gráfica")]
+    [InlineData("paginacion\tno", "memoria virtual")]
+    [InlineData("libre\t5368709120", "Quedan 5,0 GB")]
+    [InlineData("dias\t12", "12 días")]
+    [InlineData("uso\tmsedge~1610612736", "Edge (1,5 GB)")]
+    public void Each_thing_that_slows_the_pc_is_explained(string fact, string text) => Assert.Contains(text, Assert.Single(Details(fact)));
+
+    [Fact]
+    public void An_outdated_26H2_is_told_to_update()
+    {
+        Assert.Contains("al día", Assert.Single(Titles("version 26300", "revision 9711")));
+        Assert.Empty(Titles("version 26300", "revision 9818"));
+    }
+
+    [Fact]
+    public void A_monitor_on_the_motherboard_is_noticed_only_on_a_desktop()
+    {
+        const string strong = "grafica\tNVIDIA GeForce RTX 4070~0~oem7.inf", weak = "grafica\tIntel(R) UHD Graphics 770~1920~oem9.inf";
+        Assert.Contains("RTX 4070", Assert.Single(Details(strong, weak)));
+        Assert.Empty(Details(strong, weak, "bateria\t1"));
+        Assert.Empty(Details(strong.Replace("~0~", "~2560~"), weak));
+        Assert.Empty(Details(weak));
+        Assert.Empty(Details("grafica\tAMD Radeon(TM) Graphics~1920~oem1.inf", "grafica\tMonitor virtual~0~oem2.inf"));
+    }
+
+    [Fact]
+    public void Two_antivirus_besides_the_one_in_windows_are_too_many()
+    {
+        Assert.Contains("Avast y McAfee", Assert.Single(Details("antivirus\tAvast", "antivirus\tMcAfee", "antivirus\tWindows Defender")));
+        Assert.Empty(Details("antivirus\tAvast", "antivirus\tAvast", "antivirus\tMicrosoft Defender Antivirus"));
+    }
+
+    [Fact]
+    public void Slow_starters_need_to_repeat_and_be_removable() =>
+        Assert.Contains("normal: Lento (3 s de más) y Otro (1,5 s de más).", Assert.Single(Details("lento\tOtro~1500~X", "lento\tOtro~1500~X", "lento\tLento~2000~X", "lento\tLento~4000~X",
+            "lento\tUna vez~9000~X", "lento\tDe Windows~9000~Microsoft Corporation", "lento\tDe Windows~9000~Microsoft Corporation", "lento\tRápido~200~X", "lento\tRápido~200~X")));
+
+    [Fact]
+    public void Only_the_three_hungriest_programs_and_none_of_windows() =>
+        Assert.Contains("ahora: Chrome (3,0 GB), Juego (2,0 GB) y Discord (1,0 GB).", Assert.Single(Details("uso\tDiscord~1073741824", "uso\tchrome~3221225472", "uso\tsvchost~9221225472", "uso\tJuego~2147483648", "uso\tslack~600000000", "uso\t_Total~99221225472")));
+
+    [Theory]
+    [InlineData("salud Disco~Healthy")]
+    [InlineData("salud Disco~Unknown")]
+    [InlineData("libre 107374182400")]
+    [InlineData("libre")]
+    [InlineData("dias 2")]
+    [InlineData("grafica ~~")]
+    [InlineData("lento ~~")]
+    [InlineData("uso ~")]
+    [InlineData("uso Discord~200000000")]
     [InlineData("version 19045")] // Windows 10
     [InlineData("version 28000")] // 26H1, solo para PC nuevos: no puede pasar a 26H2
     [InlineData("ram 17179869184~6400~6400~0")] // soldada

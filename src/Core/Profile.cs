@@ -20,7 +20,7 @@ public sealed class Profile
     public static readonly IReadOnlyList<Profile> All = new[]
     {
         new Profile("Cualquier PC", "Lo recomendado para todos.", new string[0], new string[0]),
-        new Profile("Juegos", "Lo recomendado, y nada que interrumpa la partida: grabación, Game Bar, avisos de teclas y volumen que baja al hablar.", new[] { "grabacion", "gamebar", "teclas", "llamadas", "cable", "reabrir" }, new string[0]),
+        new Profile("Juegos", "Lo recomendado, y nada que interrumpa la partida: grabación, Game Bar, avisos de teclas y volumen que baja al hablar. Enchufado, el procesador acelera antes.", new[] { "grabacion", "gamebar", "teclas", "llamadas", "cable", "reabrir", "modo-energia" }, new string[0]),
         // Los avisos del correo o de Teams en el navegador necesitan que siga abierto, y una pestaña recargada puede perder un formulario.
         new Profile("Trabajo", "Lo recomendado, sin tocar el navegador: conservas sus avisos y las pestañas no se recargan. Y sin reinicios a media jornada.", new[] { "reinicios", "finalizar" }, new[] { "navegadores", "pestanas", "ia-navegador", "ventana" }),
         new Profile("Portátil", "Lo recomendado, sin subir los Hz para no gastar batería, con menos efectos y sin gastar cuando está cerrado.", new[] { "efectos", "explorador", "indice-bateria", "dormido" }, new[] { TweakCatalog.Screen }),

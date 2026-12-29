@@ -138,6 +138,13 @@ public static class TweakCatalog
         },
         new Tweak
         {
+            Id = "anticipar", Group = Ram, Impact = Depends,
+            Name = "Navegadores que no se adelantan", Detail = "Chrome y Edge dejan de cargar a escondidas páginas que creen que vas a visitar.",
+            Cost = "Algunas webs tardarán un poco más en abrirse, y los navegadores dirán que los «administra tu organización»",
+            Registry = new[] { Pc(Chrome, "NetworkPredictionOptions", 2), Pc(Edge, "NetworkPredictionOptions", 2) },
+        },
+        new Tweak
+        {
             Id = "brave", Group = Ram, Impact = Depends, Level = Level.Careful,
             Name = "Brave ligero", Detail = "Si usas Brave: sin cartera, VPN, noticias, premios ni IA. Se cierra del todo y duerme pestañas.",
             Cost = "Pierdes esas funciones. Si tienes dinero en la cartera de Brave, sácalo o no lo pongas",
@@ -220,6 +227,20 @@ public static class TweakCatalog
             Cost = "Windows avisa peor de programas incompatibles antes de una actualización grande",
             Registry = new[] { Pc(Policies + "AppCompat", "DisableInventory", 1), Pc(Policies + "AppCompat", "DisableUAR", 1) },
             Scripts = new[] { ScriptSetting.Service("InventorySvc") },
+        },
+        new Tweak
+        {
+            Id = "repasos", Group = Background, Impact = Little,
+            Name = "Sin repasos de programas y energía", Detail = "Apaga dos tareas de Windows: una apunta tus programas para su copia y otra analiza el consumo.",
+            Cost = "Al cambiar de PC, la copia de Windows puede no recordar qué programas tenías",
+            Scripts = new[] { new ScriptSetting("Tareas-Lee 'repasos'", "Tareas-Quita 'repasos'", "Tareas-Vuelve 'repasos' $antes") },
+        },
+        new Tweak
+        {
+            Id = "marcas", Group = Background, Impact = Little,
+            Name = "Sin telemetría de HP, Intel y NVIDIA", Detail = "Apaga los servicios con los que esas marcas recogen datos de cómo usas el PC.",
+            Cost = "La marca puede no avisarte de algunos fallos. Una actualización suya puede volver a activarlos",
+            Scripts = new[] { ScriptSetting.Service("HpTouchpointAnalyticsService"), ScriptSetting.Service("SystemUsageReportSvc_QUEENCREEK"), ScriptSetting.Service("ESRV_SVC_QUEENCREEK"), ScriptSetting.Service("NvTelemetryContainer") },
         },
         new Tweak
         {
@@ -321,6 +342,13 @@ public static class TweakCatalog
         },
         new Tweak
         {
+            Id = "tienda-sola", Group = Background, Impact = Depends, Level = Level.Careful,
+            Name = "Que la Store no actualice sola", Detail = "Las apps de la Store no se descargan ni se instalan mientras usas el PC.",
+            Cost = "Tendrás que actualizarlas tú en la Store de vez en cuando: esas actualizaciones también tapan fallos de seguridad",
+            Registry = new[] { Pc(@"SOFTWARE\Policies\Microsoft\WindowsStore", "AutoDownload", 2) },
+        },
+        new Tweak
+        {
             Id = "drivers", Group = Background, Impact = Depends, Level = Level.Careful,
             Name = "Que Windows no cambie los drivers", Detail = "Windows Update deja de sustituir el driver de tu gráfica o tu sonido por otro.",
             Cost = "Tendrás que actualizar los drivers tú. Un aparato nuevo puede no funcionar hasta que instales el suyo",
@@ -370,6 +398,13 @@ public static class TweakCatalog
             Name = "Arreglar tirones con dos monitores", Detail = "Apaga las «capas» (MPO) con las que Windows dibuja. Úsalo solo si notas tirones o parpadeos.",
             Cost = "Si tu PC no tiene ese problema no ganas nada, y los juegos en ventana pueden ir con algo más de retraso",
             Registry = new[] { Pc(@"SOFTWARE\Microsoft\Windows\Dwm", "OverlayTestMode", 5) },
+        },
+        new Tweak
+        {
+            Id = "modo-energia", Group = Speed, Impact = Depends,
+            Name = "Modo de energía: mejor rendimiento", Detail = "Enchufado, el procesador acelera antes. Es el ajuste oficial de Windows; con batería no cambia.",
+            Cost = "Algo más de consumo, calor y ruido. En un portátil que se calienta mucho puede ir peor",
+            Scripts = new[] { new ScriptSetting("Modo", "Modo-Pon $rapido", "Modo-Pon $antes") },
         },
         new Tweak
         {
@@ -546,6 +581,13 @@ public static class TweakCatalog
         },
         new Tweak
         {
+            Id = "miniaturas", Group = Desktop, Impact = Depends, Restart = true,
+            Name = "Carpetas sin miniaturas", Detail = "El Explorador no abre cada foto y cada vídeo para dibujarlos. Ayuda en carpetas enormes.",
+            Cost = "Fotos y vídeos salen con un icono: no verás qué son hasta abrirlos",
+            Registry = new[] { Me(Current + @"Explorer\Advanced", "IconsOnly", 1, 0) },
+        },
+        new Tweak
+        {
             Id = "inicio-limpio", Group = Desktop, Impact = Little, Restart = true,
             Name = "Inicio sin recientes ni móvil", Detail = "Inicio no apunta lo que abres para recomendártelo, ni carga el panel de tu teléfono.",
             Cost = "Desaparecen los archivos recientes de Inicio, del Explorador y de los iconos de la barra",
@@ -692,6 +734,13 @@ public static class TweakCatalog
         },
         new Tweak
         {
+            Id = "cable-verde", Group = Network, Impact = Depends,
+            Name = "Cable de red sin modos ecológicos", Detail = "Apaga ahorros de la marca, como «Green Ethernet». Evita microcortes en algunos PC.",
+            Cost = "La conexión se corta unos segundos al aplicarlo",
+            Scripts = new[] { new ScriptSetting("Verde", "Verde-Lista | Set-NetAdapterAdvancedProperty -RegistryValue '0' -ErrorAction Stop", "Verde-Vuelve $antes") },
+        },
+        new Tweak
+        {
             Id = "red-despierta", Group = Network, Impact = Depends,
             Name = "Red que Windows no apaga", Detail = "Windows deja de poder apagar la tarjeta de red para ahorrar. Evita desconexiones sueltas.",
             Cost = "En un portátil gasta algo más de batería",
@@ -710,6 +759,13 @@ public static class TweakCatalog
             Name = "Wi-Fi sin ahorro de energía", Detail = "La antena no se adormece entre paquetes. Puede quitar subidas de ping si juegas por Wi-Fi.",
             Cost = "En un portátil la batería dura menos",
             Scripts = new[] { Saving("wifi", "0 2") },
+        },
+        new Tweak
+        {
+            Id = "proxy", Group = Network, Impact = Depends, Level = Level.Careful,
+            Name = "No buscar un proxy en la red", Detail = "Windows no pregunta si hay un servidor intermedio antes de conectar. En casa no lo hay.",
+            Cost = "En redes de empresa o de estudios que lo usen, algunos programas se quedarán sin internet",
+            Registry = new[] { Pc(Current + @"Internet Settings\WinHttp", "DisableWpad", 1) },
         },
         new Tweak
         {
